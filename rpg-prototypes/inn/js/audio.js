@@ -73,6 +73,7 @@ var Sound = (function () {
     forge: function (t) { for (var i = 0; i < 3; i++) { noise(t + i * 0.12, 0.08, 0.3, 2000); tone(1800, t + i * 0.12, 0.15, 'square', 0.04); } },
     breath: function (t) { noise(t, 1.1, 0.35, 250); },
     growl: function (t) { tone(70, t, 0.5, 'sawtooth', 0.12, null, 50); },
+    dice: function (t) { for (var i = 0; i < 7; i++) noise(t + i * 0.07, 0.04, 0.18 - i * 0.015, 3000 - i * 200); },
     lvl: function (t) { [659, 784, 988, 1319].forEach(function (f, i) { tone(f, t + i * 0.09, 0.25, 'square', 0.08); }); }
   };
   function play(name) { if (!on || !ctx) return; try { SFX[name] && SFX[name](ctx.currentTime + 0.005); } catch (e) {} }
@@ -85,6 +86,7 @@ var Sound = (function () {
     cave:    { bpm: 70, wave: 'triangle', scale: [0, 2, 3, 5, 7, 8, 11, 12], mel: [0, null, 3, null, 2, null, 0, null, 5, null, 4, 3, 2, null, null, null], bass: [0, null, null, null, -4, null, null, null] },
     battle:  { bpm: 150, wave: 'square', scale: [0, 2, 3, 5, 7, 8, 10, 12], mel: [0, 0, 3, 0, 4, 0, 3, 2, 0, 0, 3, 0, 5, 4, 3, 2, 7, 7, 6, 5, 4, 3, 4, 5, 2, 2, 3, 4, 3, 2, 1, 0], bass: [0, 0, 0, 0, -4, -4, -2, -2] },
     boss:    { bpm: 160, wave: 'sawtooth', scale: [0, 1, 3, 5, 6, 8, 10, 12], mel: [0, 1, 0, null, 4, 3, 1, null, 0, 1, 0, null, 5, 4, 3, 1, 7, 6, 5, 4, 3, 4, 5, 6, 7, null, 5, null, 4, null, 1, null], bass: [0, 0, -2, -2, -4, -4, -5, -5] },
+    forest:  { bpm: 80, wave: 'triangle', scale: [0, 2, 3, 7, 9, 12, 14, 15], mel: [4, null, 2, 3, 4, null, null, null, 5, null, 4, 2, 1, null, null, null, 2, null, 3, 4, 2, null, 1, null, 0, null, null, null, null, null, null, null], bass: [0, null, null, null, -2, null, null, null, -4, null, null, null, -5, null, null, null] },
     camp:    { bpm: 84, wave: 'triangle', scale: [0, 2, 4, 7, 9, 12, 14, 16], mel: [4, null, 3, 2, 3, null, null, null, 2, null, 1, 0, 1, null, null, null, 4, 5, 6, 5, 4, null, 3, null, 2, 1, 2, 3, 0, null, null, null], bass: [0, null, -3, null, 2, null, -5, null] },
     mine:    { bpm: 66, wave: 'triangle', scale: [0, 2, 3, 5, 7, 8, 11, 12], mel: [0, null, null, 3, null, 2, null, null, 0, null, 5, null, 4, null, null, null, 7, null, 6, null, 5, null, 3, null, 2, null, null, null, null, null, null, null], bass: [0, null, null, null, -4, null, -2, null] },
     deep:    { bpm: 72, wave: 'sawtooth', scale: [0, 1, 3, 5, 6, 8, 10, 12], mel: [0, null, 1, null, 0, null, null, null, 4, null, 3, null, 1, null, null, null], bass: [0, null, null, null, 1, null, null, null] },
