@@ -67,9 +67,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c0d10;font-family:
 .tb:active,.tb.on{background:rgba(160,110,50,.6)}
 body.touch #bossHud{bottom:170px}
 body.touch #prompt{bottom:240px}
+body.intitle .hud,body.intitle #lockBtn{display:none!important}
 </style>
 </head>
-<body>
+<body class="intitle">
 <div id="game"></div>
 
 <div class="hud" id="pbars">
@@ -235,8 +236,8 @@ const matDark=new THREE.MeshStandardMaterial({color:0x1a1715,roughness:1});
   const cor=new THREE.Mesh(new THREE.PlaneGeometry(6.4,14),new THREE.MeshStandardMaterial({map:ct,roughness:0.95,color:0xa8a096}));
   cor.rotation.x=-Math.PI/2;cor.position.set(0,0.005,28);cor.receiveShadow=true;scene.add(cor);
   // inner ring trim + center sigil
-  const trim=new THREE.Mesh(new THREE.RingGeometry(9.6,10.1,64),new THREE.MeshStandardMaterial({color:0x2b2622,roughness:1}));trim.rotation.x=-Math.PI/2;trim.position.y=0.01;trim.receiveShadow=true;scene.add(trim);
-  const sig=new THREE.Mesh(new THREE.RingGeometry(2.2,2.5,6),new THREE.MeshStandardMaterial({color:0x2b2622,roughness:1}));sig.rotation.x=-Math.PI/2;sig.position.y=0.012;scene.add(sig);
+  const trim=new THREE.Mesh(new THREE.RingGeometry(9.6,10.1,64),new THREE.MeshStandardMaterial({color:0x0b0a09,roughness:1}));trim.rotation.x=-Math.PI/2;trim.position.y=0.01;trim.receiveShadow=true;scene.add(trim);
+  const sig=new THREE.Mesh(new THREE.RingGeometry(2.2,2.5,6),new THREE.MeshStandardMaterial({color:0x0b0a09,roughness:1}));sig.rotation.x=-Math.PI/2;sig.position.y=0.012;scene.add(sig);
   // outer wall segments
   const N=48;
   for(let i=0;i<N;i++){
@@ -1144,7 +1145,7 @@ function startFight(){
   banner('잿빛 맹세의 파수꾼, 하르벤',3);
   for(const m of fogMats){m.color.setHex(0xffc9a0);m.opacity=0.8;}
 }
-$('title').addEventListener('click',()=>{initAudio();$('title').style.display='none';if(!isTouch)$('lockBtn').style.display='block';$('touch').style.display=isTouch?'block':'none';resetGame();});
+$('title').addEventListener('click',()=>{initAudio();$('title').style.display='none';document.body.classList.remove('intitle');if(!isTouch)$('lockBtn').style.display='block';$('touch').style.display=isTouch?'block':'none';resetGame();});
 $('retry1').addEventListener('click',()=>{initAudio();resetGame();P.pos.set(0,0,26);});
 $('retry2').addEventListener('click',()=>{initAudio();resetGame();});
 
