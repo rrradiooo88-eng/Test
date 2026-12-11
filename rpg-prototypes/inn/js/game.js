@@ -15,14 +15,14 @@ var Game = (function () {
     return { party: p, inv: { potion: 3 }, gold: 20, flags: {}, quests: { main: { t: '갈림길에 도착했다. 꺼진 등불탑 쪽이 소란스럽다', done: false } }, map: 'village', pos: null,
       leader: 'kai', done: {}, found: {}, opened: {}, stats: { pass: 0, fail: 0, kills: 0, rounds: 0, t0: Date.now() }, wyrm: null };
   }
-  function save() { if (!S || mode === 'title' || mode === 'combat') return; try { S.pos = leader ? [leader.x, leader.y] : S.pos; localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { if (!S || mode === 'title' || mode === 'combat' || mode === 'ending') return; try { syncParty(); S.pos = leader ? [leader.x, leader.y] : S.pos; localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
   function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
   function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 
   /* ---------- map ---------- */
   function key(x, y) { return x + ',' + y; }
   function walkTile(x, y) { return World.isFloor(x, y) && !solid[key(x, y)]; }
-  function enterMap(id, at) {
+  function enterMap(id, at, then) {
     mode = 'trans';
     UI.fade(function () {
       units.forEach(function (u) { u.spr.remove(); }); units = []; npcs = []; objs = []; solid = {}; trail = [];
@@ -43,7 +43,7 @@ var Game = (function () {
       L.encounters = encs;
       Object.keys(encs).forEach(function (e) {
         if (S.done[e] || (e === 'lair' && S.wyrm)) { if (e === 'lair' && S.wyrm === 'sleeping') spawnMon('wyrm', 14.5, 3.5, null).sleeping = true; return; }
-        encs[e].forEach(function (m) { spawnMon(m[0], m[1], m[2], e); });
+        encs[e].forEach(function (m) { if (m[0] === 'cultist' && S.flags.cultFled) return; spawnMon(m[0], m[1], m[2], e); });
       });
       PARTY_ORDER.forEach(function (k, i) { spawnHero(k, at[0] - i * 0.3, at[1] + i * 0.9); });
       leader = units.filter(function (u) { return u.key === S.leader; })[0] || units.filter(function (u) { return u.hero; })[0];
@@ -51,6 +51,7 @@ var Game = (function () {
       World.snap(leader.x, leader.y);
       UI.clearMarks(); UI.place(L.name, L.sub); Sound.music(L.music);
       mode = 'explore'; UI.party(); save();
+      if (then) then();
     });
   }
   function addSpecial() {
@@ -335,7 +336,7 @@ var Game = (function () {
     rest: function () { heroes().forEach(function (h) { h.hp = h.maxHp; h.cond = {}; }); PARTY_ORDER.forEach(function (k) { var st = S.party[k]; st.slots = JSON.parse(JSON.stringify(HEROES[k].slots)); st.uses = { secondWind: 1, surge: 1, dawn: 1 }; }); Sound.play('heal'); UI.party(); },
     openGate: function () { S.flags.gateOpen = 1; objs.filter(function (o) { return o.tag === 'gate'; }).forEach(function (o) { World.removeProp(o); for (var k in solid) if (solid[k] === o) delete solid[k]; }); Sound.play('door'); G.quest('heart', '옛 갱도의 철문이 열렸다. 북쪽 갱도로 들어간다'); },
     moveToby: function () { npcs.filter(function (n) { return n.key === 'toby'; }).forEach(function (n) { n.leaving = true; }); },
-    cultFlees: function () { units.filter(function (u) { return u.key === 'cultist'; }).forEach(function (u) { u.fleeing = true; u.enc = null; }); },
+    cultFlees: function () { S.flags.cultFled = 1; units.filter(function (u) { return u.key === 'cultist'; }).forEach(function (u) { u.fleeing = true; u.enc = null; }); },
     sleepWyrm: function () { units.filter(function (u) { return u.key === 'wyrm'; }).forEach(function (u) { u.sleeping = true; u.enc = null; }); S.done.lair = 1; },
     relight: function () { UI.closeDialogue(); relight(); },
     ending: function (k) { UI.closeDialogue(); setTimeout(function () { finish(k); }, 600); }
@@ -397,7 +398,7 @@ var Game = (function () {
     var foes = units.filter(function (u) { return u.enc === enc || (enc === 'hallSkel' && u.enc === 'hall' && u.key === 'skel'); });
     if (enc === 'hallSkel') enc = 'hall';
     if (!foes.length) { if (after) run(after); return; }
-    snapshot = JSON.stringify(S);
+    syncParty(); snapshot = JSON.stringify(S); snapPos = [leader.x, leader.y];
     mode = 'combat'; World.cam.free = false; UI.clearMarks();
     C = { enc: enc, after: after, round: 1, order: [], i: -1, cur: null, over: false };
     // snap everyone to tiles
@@ -419,7 +420,7 @@ var Game = (function () {
     UI.combat(true);
     setTimeout(nextTurn, 1300);
   }
-  var snapshot = null;
+  var snapshot = null, snapPos = null;
   function living(team) { return C.units.filter(function (u) { return alive(u) && !u.gone && (!team || u.team === team); }); }
   function nextTurn() {
     if (!C || C.over) return;
@@ -457,16 +458,15 @@ var Game = (function () {
     units = units.filter(function (u) { return !u.gone && !u.dead; });
     Sound.music(null); Sound.play('win'); UI.banner('승리', reward ? '금화 ' + reward + '냥' : ''); UI.log('<b class="hd">— 승리 —</b>');
     if (reward) S.gold += reward;
-    if (enc === 'hall' && units.every(function (u) { return u.key !== 'cultist'; }) && !S.flags.letter) { S.flags.letter = 1; give('letter', 1); }
+    if (enc === 'hall' && !S.flags.cultFled && !S.flags.letter) { S.flags.letter = 1; give('letter', 1); setTimeout(function () { UI.toast('신도의 품에서 편지 한 장이 떨어졌다', 'quest'); }, 900); }
     syncParty();
     setTimeout(function () { C = null; mode = 'explore'; UI.combat(false); UI.party(); Sound.music(L.music); placeParty(leader.x, leader.y); if (after) run(after); save(); }, 2200);
   }
   function defeat() {
     C.over = true; UI.hotbar(null); World.paint({}); Sound.music(null); Sound.play('death');
     UI.defeat(function () {
-      S = JSON.parse(snapshot); C = null; UI.combat(false);
-      S.done['trig_' + (S.lastTrig || '')] = 0;
-      enterMap(S.map, S.pos || MAPS[S.map]().start);
+      var enc = C.enc, after = C.after; S = JSON.parse(snapshot); C = null; UI.combat(false);
+      enterMap(S.map, snapPos, function () { setTimeout(function () { startCombat(enc === 'hall' && S.flags.cultFled ? 'hallSkel' : enc, after); }, 300); });
     });
   }
   function syncParty() { heroes().forEach(function (h) { S.party[h.key].hp = h.hp; }); }
@@ -779,8 +779,8 @@ var Game = (function () {
     if (!C || !isPlayerTurn()) { World.paint({}); return; }
     var u = C.cur, map = {}, tip = null;
     var R = reach(u, moveBudget(u));
-    if (!aim) for (var k in R.dist) map[k] = 0x1a3a66;
-    map[key(u.tx, u.ty)] = 0x3a6a30;
+    if (!aim) for (var k in R.dist) map[k] = 0x0d2140;
+    map[key(u.tx, u.ty)] = 0x4a4418;
     var h = hover;
     if (aim) {
       var a = ACTS[aim];
@@ -794,7 +794,7 @@ var Game = (function () {
     } else if (h) {
       if (h.kind === 'tile') {
         var kk = key(h.x, h.y);
-        if (R.dist[kk] !== undefined && !(h.x === u.tx && h.y === u.ty)) { (pathTo(R, h.x, h.y, u) || []).forEach(function (p) { map[key(p[0], p[1])] = 0x4a8ad0; }); tip = '이동 ' + R.dist[kk] + '칸 · 남은 이동력 ' + (moveBudget(u) - R.dist[kk]); }
+        if (R.dist[kk] !== undefined && !(h.x === u.tx && h.y === u.ty)) { (pathTo(R, h.x, h.y, u) || []).forEach(function (p) { map[key(p[0], p[1])] = 0x3a7ad8; }); tip = '이동 ' + R.dist[kk] + '칸 · 남은 이동력 ' + (moveBudget(u) - R.dist[kk]); }
         else if (R.all[kk] === undefined && World.isFloor(h.x, h.y)) tip = '<span class="bad">이동력이 모자라다</span>';
       } else if (h.kind === 'unit' && h.o.team !== u.team && alive(h.o)) {
         var def = defaultAttack(u);
@@ -976,7 +976,7 @@ var Game = (function () {
   }
 
   /* ---------- loop ---------- */
-  var hoverT = 0;
+  var hoverT = 0, saveT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -991,6 +991,7 @@ var Game = (function () {
     World.render();
     hoverT += dt; if (mode === 'combat' && hoverT > 0.08) { hoverT = 0; refreshAim(); }
     if (mode === 'explore' && hoverT > 0.1) { hoverT = 0; exploreHoverTip(); }
+    saveT += dt; if (mode === 'explore' && saveT > 6) { saveT = 0; save(); }
     UI.frame();
   }
   function exploreHoverTip() {
@@ -1023,6 +1024,6 @@ var Game = (function () {
     get S() { return S; }, get C() { return C; }, get units() { return units; }, get npcs() { return npcs; }, get leader() { return leader; }, get mode() { return mode; }, get L() { return L; }, get aim() { return aim; },
     start: start, save: save, hasSave: hasSave, run: run, check: check, checkInfo: checkInfo, chooseAct: chooseAct, endTurn: endTurn, canUse: canUse, setLeader: setLeader, slotFor: slotFor, isPlayerTurn: isPlayerTurn,
     alive: alive, heroes: heroes, give: give, held: held,
-    __debug: { enterMap: enterMap, startCombat: startCombat, G: G, units: function () { return units; }, setLeaderPos: function (x, y) { leader.x = x; leader.y = y; placeParty(x, y); }, kill: function (u) { hurt(u, 999, '역장', null); } }
+    __debug: { click: function (h) { combatClick(h); }, enterMap: enterMap, startCombat: startCombat, G: G, units: function () { return units; }, setLeaderPos: function (x, y) { leader.x = x; leader.y = y; placeParty(x, y); }, kill: function (u) { hurt(u, 999, '역장', null); } }
   };
 })();

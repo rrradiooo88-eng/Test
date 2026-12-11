@@ -63,7 +63,7 @@ var ACTS = {
 /* ---------- monsters ---------- */
 var MON = {
   bat: { name: '그을음 박쥐', a: 'mon1', fr: [0, 1, 2], h: 0.95, fly: 0.55, hp: 11, ac: 13, spd: 8, st: { str: 6, dex: 16, con: 12, int: 3, wis: 12, cha: 4 },
-    atk: [{ name: '물기', reach: 1.5, hit: 5, dmg: '1d6+3', type: '불' }], ai: 'melee', xp: 25 },
+    atk: [{ name: '물기', reach: 1.5, hit: 5, dmg: '1d6+3', type: '화염' }], ai: 'melee', xp: 25 },
   wolf: { name: '이끼 늑대', a: 'mon1', fr: [3, 4, 5], h: 1.3, hp: 17, ac: 13, spd: 8, st: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 },
     atk: [{ name: '물기', reach: 1.5, hit: 4, dmg: '2d4+2', type: '찌르기', trip: 11 }], ai: 'melee', pack: 1, xp: 50 },
   skel: { name: '해골 광부', a: 'mon2', fr: [0, 1, 2], h: 1.5, hp: 16, ac: 13, spd: 6, st: { str: 10, dex: 14, con: 15, int: 6, wis: 8, cha: 5 },
