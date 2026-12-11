@@ -892,7 +892,7 @@ var Game = (function () {
   }
   function bossTurn(u, targets) {
     var d = u.d;
-    if (!u.breathReady) { var rr = Rules.d(6); if (rr >= 5 || C.round === 1) { u.breathReady = 1; if (C.round > 1) UI.log('<i>그을음 용의 목구멍이 다시 달아오른다 (재충전 ' + rr + ')</i>'); } }
+    if (!u.breathReady) { var rr = Rules.d(6); if (rr >= 6 || C.round === 1) { u.breathReady = 1; if (C.round > 1) UI.log('<i>그을음 용의 목구멍이 다시 달아오른다 (재충전 ' + rr + ')</i>'); } }
     // breath: pick the direction that catches the most heroes
     if (u.breathReady) {
       var best = null;

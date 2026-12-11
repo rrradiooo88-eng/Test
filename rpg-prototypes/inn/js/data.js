@@ -71,9 +71,9 @@ var MON = {
   cultist: { name: '잿불 신도', a: 'mon2', fr: [3, 4, 5], h: 1.55, hp: 24, ac: 12, spd: 6, st: { str: 10, dex: 14, con: 12, int: 10, wis: 13, cha: 14 },
     atk: [{ name: '잿불 화살', reach: 10, hit: 5, dmg: '2d6', type: '화염', ranged: 1 }, { name: '단검', reach: 1.5, hit: 4, dmg: '1d4+2', type: '찌르기' }],
     burst: { name: '잿불 폭발', range: 8, radius: 1, save: 'dex', dc: 13, dmg: '3d6', type: '화염' }, ai: 'caster', xp: 100 },
-  wyrm: { name: '그을음 용', a: 'boss', fr: [0, 1, 2], h: 3.8, size: 2, hp: 110, ac: 15, spd: 5, st: { str: 19, dex: 12, con: 18, int: 12, wis: 13, cha: 14 },
-    atk: [{ name: '물기', reach: 2.6, hit: 7, dmg: '2d10+4', type: '찌르기' }], tail: { name: '꼬리 쓸기', radius: 2.6, save: 'str', dc: 15, dmg: '1d10+4' },
-    breath: { name: '그을음 숨결', range: 5, save: 'dex', dc: 14, dmg: '6d6', type: '화염' }, ai: 'boss', boss: 1, xp: 700 }
+  wyrm: { name: '그을음 용', a: 'boss', fr: [0, 1, 2], h: 3.8, size: 2, hp: 85, ac: 14, spd: 5, st: { str: 19, dex: 12, con: 18, int: 12, wis: 13, cha: 14 },
+    atk: [{ name: '물기', reach: 2.6, hit: 6, dmg: '2d8+3', type: '찌르기' }], tail: { name: '꼬리 쓸기', radius: 2.6, save: 'str', dc: 13, dmg: '1d8+3' },
+    breath: { name: '그을음 숨결', range: 5, save: 'dex', dc: 13, dmg: '4d6', type: '화염' }, ai: 'boss', boss: 1, xp: 700 }
 };
 
 /* ---------- objects ---------- */
