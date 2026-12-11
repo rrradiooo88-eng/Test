@@ -271,6 +271,11 @@ body.incombat #toasts{top:100px}
   .abils{grid-template-columns:repeat(3,1fr)}
   #toasts{width:calc(100vw - 150px);left:auto;right:10px;transform:none;top:62px;align-items:flex-end}
 }
+@media (max-width:500px){
+  #party{top:calc(max(10px,env(safe-area-inset-top)) + 54px)}
+  #toasts{top:auto;bottom:190px;left:50%;right:auto;transform:translateX(-50%);width:92vw;align-items:center}
+  body.incombat #toasts{top:230px;bottom:auto}
+}
 @media (max-height:500px){
   #dbox{min-height:80px;padding:10px 12px}
   .face.big{width:58px;height:58px}

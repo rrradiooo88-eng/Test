@@ -187,7 +187,7 @@ var Game = (function () {
       if (!o.spr && kind !== 'obj') return;
       var base = World.project(o.x, World.hAt(o.x, o.y), o.y), top = World.project(o.x, World.hAt(o.x, o.y) + h, o.y);
       var hh = base.y - top.y, ww = Math.max(28, hh * w);
-      if (sx > base.x - ww / 2 && sx < base.x + ww / 2 && sy > top.y && sy < base.y + 10) { var d = Math.abs(sx - base.x) + (touch ? 0 : 0); if (d < bd) { bd = d; best = { kind: kind, o: o, k: kind + (o.key || o.tag) + o.x + o.y }; } }
+      if (sx > base.x - ww / 2 && sx < base.x + ww / 2 && sy > top.y && sy < base.y + 10) { var d = Math.abs(sx - base.x) + (kind === 'obj' ? 60 : 0); if (d < bd) { bd = d; best = { kind: kind, o: o, k: kind + (o.key || o.tag) + o.x + o.y }; } }
     }
     units.forEach(function (u) { if (!u.dead) test(u, 'unit', u.d.h || 1.5, u.d.boss ? 0.9 : 0.5); });
     if (mode === 'explore') { npcs.forEach(function (n) { test(n, 'npc', 1.5, 0.45); }); objs.forEach(function (o) { if (interactable(o)) test(o, 'obj', o.type === 'chest' || o.type === 'chestOpen' ? 1 : o.tag === 'innDoor' ? 2.2 : 1.2, 0.8); }); }
@@ -992,7 +992,7 @@ var Game = (function () {
     hoverT += dt; if (mode === 'combat' && hoverT > 0.08) { hoverT = 0; refreshAim(); }
     if (mode === 'explore' && hoverT > 0.1) { hoverT = 0; exploreHoverTip(); }
     saveT += dt; if (mode === 'explore' && saveT > 6) { saveT = 0; save(); }
-    UI.frame();
+    UI.frame(dt);
   }
   function exploreHoverTip() {
     var h = hover; if (!h || UI.blocking()) { UI.hideTip(); document.body.style.cursor = ''; return; }

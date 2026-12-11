@@ -129,8 +129,8 @@ var UI = (function () {
   function mark(x, y) { clearMarks(); var d = document.createElement('div'); d.className = 'mark'; $('floats').appendChild(d); marks.push({ el: d, x: x, y: y }); }
   function clearMarks() { marks.forEach(function (m) { m.el.remove(); }); marks = []; }
   var bars = {};
-  function frame() {
-    var dt = 1 / 60;
+  function frame(dt) {
+    dt = dt || 1 / 60;
     floats = floats.filter(function (f) {
       f.t += dt; if (f.t > f.life) { f.el.remove(); return false; }
       var u = f.u, h = (u.d.h || 1.5) + World.hAt(u.x, u.y) + (u.d.fly || 0), p = World.project(u.x, h, u.y);
