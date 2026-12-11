@@ -66,7 +66,7 @@ var MON = {
     atk: [{ name: '물기', reach: 1.5, hit: 5, dmg: '1d6+3', type: '화염' }], ai: 'melee', xp: 25 },
   wolf: { name: '이끼 늑대', a: 'mon1', fr: [3, 4, 5], h: 1.3, hp: 17, ac: 13, spd: 8, st: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 },
     atk: [{ name: '물기', reach: 1.5, hit: 4, dmg: '2d4+2', type: '찌르기', trip: 11 }], ai: 'melee', pack: 1, xp: 50 },
-  skel: { name: '해골 광부', a: 'mon2', fr: [0, 1, 2], h: 1.5, hp: 16, ac: 13, spd: 6, st: { str: 10, dex: 14, con: 15, int: 6, wis: 8, cha: 5 },
+  skel: { name: '해골 광부', a: 'mon2', fr: [0, 1, 2], h: 1.5, hp: 14, ac: 13, spd: 6, st: { str: 10, dex: 14, con: 15, int: 6, wis: 8, cha: 5 },
     atk: [{ name: '곡괭이', reach: 1.5, hit: 4, dmg: '1d8+2', type: '찌르기' }], ai: 'melee', vuln: '타격', xp: 50 },
   cultist: { name: '잿불 신도', a: 'mon2', fr: [3, 4, 5], h: 1.55, hp: 24, ac: 12, spd: 6, st: { str: 10, dex: 14, con: 12, int: 10, wis: 13, cha: 14 },
     atk: [{ name: '잿불 화살', reach: 10, hit: 5, dmg: '2d6', type: '화염', ranged: 1 }, { name: '단검', reach: 1.5, hit: 4, dmg: '1d4+2', type: '찌르기' }],
@@ -181,7 +181,7 @@ var MAPS = {
       exits: [{ x0: 13, y0: 29, x1: 16, y1: 29, to: 'village', at: [17, 4.5] }],
       hidden: [{ x: 23, y: 22, dc: 14, id: 'mstash', text: '무너진 버팀목 사이에서 광부의 비상 꾸러미를 찾았다.', item: 'potion', n: 2 }],
       triggers: [{ id: 'hall', x: 14.5, y: 20, r: 3.2, once: 1 }, { id: 'lair', x: 14.5, y: 9.5, r: 2.2, once: 1 }],
-      encounters: { hall: [['skel', 9, 16], ['skel', 12, 14], ['cultist', 19, 15], ['skel', 20, 19]], lair: [['wyrm', 14.5, 3.5]] }
+      encounters: { hall: [['skel', 10, 15], ['skel', 13, 14], ['cultist', 19, 15]], lair: [['wyrm', 14.5, 3.5]] }
     };
   }
 };
