@@ -133,7 +133,8 @@ kbd{font-family:var(--body);font-size:.78em;padding:.08em .45em;border-radius:4p
 .tb[data-btn=lock]{right:6px;bottom:178px;width:50px;height:50px}
 .tb[data-btn=use]{right:96px;bottom:160px;width:58px;height:58px;border-color:#ffb27a;background:rgba(90,40,14,.7)}
 @media (max-height:420px){#pads{transform:scale(.82);transform-origin:100% 100%}#boss{bottom:14px;width:min(520px,52vw)}#prompt{bottom:30%}}
-@media (max-width:560px){#bars{width:min(300px,62vw)}#toasts{width:80vw;top:auto;bottom:46%}#boss{bottom:max(300px,38vh);width:88vw}#title .keys{display:none}}
+.touch #boss{left:max(18px,env(safe-area-inset-left));transform:none;bottom:max(14px,env(safe-area-inset-bottom));width:min(560px,calc(100vw - 300px))}
+@media (max-width:560px){#bars{width:min(300px,62vw)}#toasts{width:80vw;top:auto;bottom:46%}#boss,.touch #boss{bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 72px);left:16px;transform:none;width:calc(100vw - 32px)}#title .keys{display:none}}
 </style>
 </head>
 <body>
