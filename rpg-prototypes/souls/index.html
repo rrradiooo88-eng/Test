@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>재의 기사</title>
+<meta name="claude:search" content="잿더미가 된 성당 마당에서 거대한 잿불 군주와 일대일로 싸우는 3D 보스전. 체력과 기력을 나눠 쓰며 구르기, 막기, 강공격, 무너뜨린 뒤 치명타. 반피에 불길이 붙는 2페이즈. 키보드·마우스와 터치 지원.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/gowun-batang@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE: 말수 적고 무거운. 경고는 짧게, 죽음은 담담하게
+   IDEA: 잿빛 폐허에서 불붙은 거인과 칼 한 자루로 맞선다. 읽고, 피하고, 벌린 틈을 찌른다
+   PICTURE: 나노바나나로 그린 유화풍 기사·군주·폐허 스프라이트가 3D 마당 위에 선다
+   COLOUR and TYPE: 재의 회색, 잿불 주황, 피의 짙은 빨강, 기력은 바랜 금빛. 제목 Gowun Batang, 본문 Pretendard
+   LAYOUT: 화면 전체가 전장. 왼쪽 위 체력·기력·병, 아래 가운데 보스 막대, 터치면 양쪽 엄지 자리 */
+:root{--ember:#ff8a3c;--ash:#c9c2b6;--ink:#070605;--text:#efe8dc;--dim:#9b958c;--hp:#b8261c;--st:#c9a64a;--line:rgba(201,194,182,.28);
+  --disp:'Gowun Batang','Nanum Myeongjo','AppleMyungjo','Noto Serif KR',serif;
+  --body:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--text);font-family:var(--body);overflow:hidden;word-break:keep-all;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:0;padding:0}
+[hidden]{display:none!important}
+kbd{font-family:var(--body);font-size:.78em;padding:.08em .45em;border-radius:4px;border:1px solid rgba(255,138,60,.45);background:rgba(255,255,255,.05);color:#ffc89a;white-space:nowrap}
+#app{position:fixed;inset:0;font-size:clamp(12px,3.2vw,15px);user-select:none;-webkit-user-select:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 50% 48%,transparent 52%,rgba(0,0,0,.7) 100%)}
+#hurt{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(110% 90% at 50% 50%,transparent 45%,rgba(160,10,0,.55) 100%);transition:opacity .5s}
+#hurt.on{opacity:1;transition:none}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:60}
+#fade.on{opacity:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;padding:.75em 1.6em;min-height:46px;border-radius:3px;border:1px solid rgba(255,138,60,.55);background:linear-gradient(180deg,rgba(40,30,24,.92),rgba(14,10,8,.95));color:var(--text);font-family:var(--disp);font-size:1.05em;letter-spacing:.12em}
+.btn:hover,.btn:focus-visible{border-color:var(--ember);color:#fff;box-shadow:0 0 18px rgba(255,138,60,.35);outline:none}
+.btn.main{background:linear-gradient(180deg,#5a2a12,#2a1208);border-color:#ff9a50;color:#ffe6cc}
+
+/* loading + title */
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:80;background:var(--ink);flex-direction:column;gap:14px;font-family:var(--disp);color:var(--ash);letter-spacing:.3em}
+#loading .bar{width:min(320px,60vw);height:2px;background:rgba(255,255,255,.1);overflow:hidden}
+#loadbar{display:block;height:100%;width:0;background:var(--ember);transition:width .2s}
+#title{position:absolute;inset:0;z-index:70;background:#000 url(a/title.jpg) 50% 40%/cover;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px max(6vh,24px);transition:opacity .8s}
+#title.out{opacity:0;pointer-events:none}
+#title::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 26%,transparent 46%,rgba(0,0,0,.92))}
+#title>*{position:relative}
+#title h1{font-family:var(--disp);font-size:clamp(44px,12vw,104px);margin:0;letter-spacing:.28em;padding-left:.28em;color:#f4ece0;text-shadow:0 2px 0 #000,0 0 50px rgba(255,120,40,.5)}
+#title .sub{color:#d8a37a;letter-spacing:.4em;margin:.4em 0 1.5em;font-size:clamp(12px,3vw,15px);text-shadow:0 1px 4px #000}
+#title .keys{margin-top:1.5em;display:grid;grid-template-columns:repeat(3,auto);gap:.45em 1.6em;color:#cfc7ba;font-size:.88em;text-shadow:0 1px 3px #000}
+#title .keys span{white-space:nowrap}
+#title .tkeys{margin-top:1.3em;color:#cfc7ba;font-size:.9em;text-align:center;line-height:1.6;text-shadow:0 1px 3px #000;max-width:30em}
+
+/* hud */
+#hud{position:absolute;inset:0;pointer-events:none}
+#bars{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;width:min(360px,46vw)}
+.bar2{position:relative;height:12px;background:rgba(0,0,0,.65);border:1px solid rgba(201,194,182,.35);box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.bar2.st{height:8px;width:86%}
+.bar2 i{position:absolute;left:0;top:0;bottom:0;display:block}
+.bar2 .lag{background:rgba(255,220,180,.6)}
+.bar2.hp .now{background:linear-gradient(180deg,#d8402e,#8a160e)}
+.bar2.st .now{background:linear-gradient(180deg,#e0c46a,#8a7026)}
+.bar2.st.low .now{background:linear-gradient(180deg,#a08a5a,#5a4a22)}
+#flask{display:flex;align-items:center;gap:8px;margin-top:4px;font-family:var(--disp);font-size:1.05em;color:#ffcf9a;text-shadow:0 1px 3px #000}
+#flask svg{width:22px;height:26px;filter:drop-shadow(0 0 6px rgba(255,138,60,.6))}
+#flask.empty{color:var(--dim)}#flask.empty svg{filter:grayscale(1) opacity(.5)}
+#boss{position:absolute;left:50%;bottom:max(8vh,34px);transform:translateX(-50%);width:min(760px,78vw);transition:opacity .6s}
+#boss.off{opacity:0}
+#boss .nm{font-family:var(--disp);font-size:1.15em;letter-spacing:.2em;color:#efe4d4;text-shadow:0 1px 3px #000;margin:0 0 5px 2px;display:flex;justify-content:space-between;align-items:baseline}
+#boss .nm small{font-family:var(--body);letter-spacing:0;font-size:.8em;color:#ffb27a;opacity:0;transition:opacity .3s}
+#boss .nm small.on{opacity:1}
+#boss .bar2{height:11px}
+#boss .bar2 .now{background:linear-gradient(180deg,#c83a20,#6a1208)}
+#boss .poise{height:3px;margin-top:3px;background:rgba(0,0,0,.5)}
+#boss .poise i{display:block;height:100%;background:#e8d8b0;transition:width .2s}
+#reticle{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid rgba(255,240,220,.9);border-radius:50%;box-shadow:0 0 8px rgba(255,140,60,.9);display:none}
+#reticle::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
+#prompt{position:absolute;left:50%;bottom:max(22vh,120px);transform:translateX(-50%);padding:.55em 1.2em;background:rgba(8,6,5,.82);border:1px solid rgba(255,138,60,.5);font-family:var(--disp);letter-spacing:.1em;white-space:nowrap;pointer-events:auto;min-height:44px;display:flex;align-items:center;gap:.5em}
+#toasts{position:absolute;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;width:min(560px,50vw);z-index:20}
+.toast{padding:.5em 1.1em;background:rgba(8,6,5,.82);border-left:2px solid var(--ember);font-size:.92em;text-align:center;animation:tin .3s ease-out,tout .6s ease-in forwards;animation-delay:0s,var(--life,3.6s);text-shadow:0 1px 2px #000}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+@keyframes tout{to{opacity:0;transform:translateY(-6px)}}
+#banner{position:absolute;left:0;right:0;top:32%;text-align:center;font-family:var(--disp);font-size:clamp(28px,7vw,60px);letter-spacing:.4em;color:#ffd7a8;text-shadow:0 0 30px rgba(255,120,40,.8),0 2px 0 #000;opacity:0;pointer-events:none}
+#banner.on{animation:ban 1.1s ease-out}
+@keyframes ban{0%{opacity:0;transform:scale(1.25)}15%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+#place{position:absolute;left:0;right:0;top:20%;text-align:center;pointer-events:none;opacity:0;transition:opacity 1s}
+#place.on{opacity:1}
+#place b{display:block;font-family:var(--disp);font-size:clamp(30px,7vw,58px);letter-spacing:.3em;color:#f2e6d6;text-shadow:0 2px 0 #000,0 0 40px rgba(255,100,30,.6)}
+#place small{display:block;margin-top:.4em;color:#cbb59c;letter-spacing:.3em}
+#floats{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fl{position:absolute;font-family:var(--disp);font-weight:700;font-size:1.25em;color:#fff2e0;text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.9);transform:translate(-50%,-50%);white-space:nowrap;animation:fup .9s ease-out forwards}
+.fl.crit{font-size:2em;color:#ffd27a}.fl.hurt{color:#ff6a50}.fl.burn{color:#ff9a40;font-size:1em}.fl.heal{color:#9fe09a}.fl.dodge{color:#bcd0ff;font-size:.95em}.fl.warn{color:#ffb070}
+@keyframes fup{0%{opacity:0;margin-top:6px}12%{opacity:1}100%{opacity:0;margin-top:-46px}}
+#hint{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));color:rgba(239,232,220,.62);font-size:.8em;text-align:right;line-height:1.7;text-shadow:0 1px 2px #000;pointer-events:none}
+#menuBtn{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(8,6,5,.6);border:1px solid var(--line);pointer-events:auto}
+#menuBtn svg{width:20px;height:20px}
+
+/* overlays */
+.over{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#dead{background:radial-gradient(ellipse at center,rgba(20,4,2,.55),rgba(0,0,0,.92));opacity:0;transition:opacity 1.4s}
+#dead.on{opacity:1}
+#dead h2{font-family:var(--disp);font-size:clamp(40px,10vw,96px);letter-spacing:.35em;padding-left:.35em;color:#a8261a;margin:0;text-shadow:0 0 40px rgba(180,30,10,.6),0 3px 0 #000}
+#dead p{color:var(--dim);letter-spacing:.2em;margin:.8em 0 2em}
+#won{pointer-events:none}
+#won h2{font-family:var(--disp);font-size:clamp(34px,8vw,80px);letter-spacing:.3em;padding-left:.3em;color:#ffd9a6;margin:0;text-shadow:0 0 50px rgba(255,150,60,.8),0 3px 0 #000;animation:wonin 3.6s ease-out forwards}
+@keyframes wonin{0%{opacity:0;letter-spacing:.6em}20%{opacity:1;letter-spacing:.3em}80%{opacity:1}100%{opacity:0}}
+#ending{background:#000 url(a/ending.jpg) center/cover;justify-content:flex-end;padding-bottom:max(6vh,24px);opacity:0;transition:opacity 1.6s}
+#ending.on{opacity:1}
+#ending::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 30%,transparent 45%,rgba(0,0,0,.9))}
+#ending>*{position:relative}
+#ending h2{font-family:var(--disp);font-size:clamp(30px,7vw,64px);letter-spacing:.25em;margin:0;color:#f6ecdc;text-shadow:0 2px 0 #000,0 0 40px rgba(255,190,120,.5)}
+#ending .txt{max-width:36em;color:#e4d9c8;line-height:1.75;margin:.8em 0 1.2em;text-shadow:0 1px 3px #000}
+#ending .stats{display:flex;gap:2.2em;margin-bottom:1.5em;font-family:var(--disp)}
+#ending .stats div{display:flex;flex-direction:column;gap:.2em}
+#ending .stats small{font-family:var(--body);color:var(--dim);font-size:.8em;letter-spacing:.1em}
+#ending .stats b{font-size:1.6em;color:#ffcf9a}
+#pause{background:rgba(0,0,0,.78);z-index:55}
+#pause h2{font-family:var(--disp);letter-spacing:.3em;margin:0 0 1em}
+#pause .col{display:flex;flex-direction:column;gap:10px;min-width:240px}
+#pause .keys{margin-top:1.6em;display:grid;grid-template-columns:auto auto;gap:.5em 1.4em;text-align:left;color:#cfc7ba;font-size:.9em}
+
+/* touch */
+#touch{position:absolute;inset:0;pointer-events:none;display:none}
+.touch #touch{display:block}
+.touch #hint{display:none}
+#touchpad{position:absolute;left:0;top:18%;bottom:0;width:48%;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:0;top:0;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:rgba(0,0,0,.18);opacity:0;transition:opacity .15s;pointer-events:none}
+#stick.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,220,190,.35);border:2px solid rgba(255,230,210,.6)}
+#pads{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:236px;height:236px;pointer-events:none}
+.tb{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(14,10,8,.62);border:1.5px solid rgba(255,190,140,.45);color:#f6e6d4;font-size:.82em;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;text-shadow:0 1px 2px #000}
+.tb.down{background:rgba(255,138,60,.45);border-color:#ffb27a}
+.tb.big{width:88px;height:88px;font-size:1em;font-family:var(--disp);right:6px;bottom:6px;border-color:rgba(255,150,80,.7)}
+.tb[data-btn=heavy]{right:104px;bottom:6px}
+.tb[data-btn=roll]{right:28px;bottom:104px}
+.tb[data-btn=block]{right:112px;bottom:80px}
+.tb[data-btn=heal]{right:170px;bottom:6px;width:54px;height:54px}
+.tb[data-btn=lock]{right:6px;bottom:178px;width:50px;height:50px}
+.tb[data-btn=use]{right:96px;bottom:160px;width:58px;height:58px;border-color:#ffb27a;background:rgba(90,40,14,.7)}
+@media (max-height:420px){#pads{transform:scale(.82);transform-origin:100% 100%}#boss{bottom:14px;width:min(520px,52vw)}#prompt{bottom:30%}}
+@media (max-width:560px){#bars{width:min(300px,62vw)}#toasts{width:80vw;top:auto;bottom:46%}#boss{bottom:max(300px,38vh);width:88vw}#title .keys{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="전장"></canvas>
+  <div id="vig"></div><div id="hurt"></div>
+  <div id="hud" hidden>
+    <div id="bars">
+      <div class="bar2 hp" aria-label="체력"><i class="lag" id="hpLag"></i><i class="now" id="hpNow"></i></div>
+      <div class="bar2 st" id="stBar" aria-label="기력"><i class="now" id="stNow"></i></div>
+      <div id="flask"><svg viewBox="0 0 22 26"><path d="M8 2h6v5l5 6c2 3 1 11-8 11S1 16 3 13l5-6z" fill="#3a1a0a" stroke="#ffb070" stroke-width="1.3"/><path d="M4.5 15c2-1 4 1 6.5 0s4.5-1 6.5 0c0 5-3 8-6.5 8s-6.5-3-6.5-8z" fill="#ff8a3c"/></svg><span id="flaskN">4</span></div>
+    </div>
+    <div id="boss" class="off">
+      <div class="nm"><span>잿불 군주</span><small id="bossDmg"></small></div>
+      <div class="bar2"><i class="lag" id="bLag"></i><i class="now" id="bNow"></i></div>
+      <div class="poise"><i id="bPoise"></i></div>
+    </div>
+    <div id="reticle"></div>
+    <div id="floats"></div>
+    <button id="prompt" hidden></button>
+    <div id="toasts"></div>
+    <div id="banner"></div>
+    <div id="place"><b></b><small></small></div>
+    <div id="hint"><kbd>WASD</kbd> 이동 · <kbd>Space</kbd> 구르기(길게: 달리기)<br><kbd>좌클릭</kbd>/<kbd>J</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>K</kbd> 강공격<br><kbd>Shift</kbd> 막기 · <kbd>R</kbd> 잿불 병 · <kbd>Q</kbd> 시선 고정 · <kbd>Esc</kbd> 멈춤</div>
+    <button id="menuBtn" aria-label="멈춤"><svg viewBox="0 0 20 20"><rect x="4" y="3" width="4" height="14" fill="#efe8dc"/><rect x="12" y="3" width="4" height="14" fill="#efe8dc"/></svg></button>
+    <div id="touch">
+      <div id="touchpad"></div>
+      <div id="stick"><div id="knob"></div></div>
+      <div id="pads">
+        <button class="tb big" data-btn="light">공격</button>
+        <button class="tb" data-btn="heavy">강공격</button>
+        <button class="tb" data-btn="roll">구르기</button>
+        <button class="tb" data-btn="block">막기</button>
+        <button class="tb" data-btn="heal">병</button>
+        <button class="tb" data-btn="lock">고정</button>
+        <button class="tb" data-btn="use" hidden>쉬기</button>
+      </div>
+    </div>
+  </div>
+  <div id="dead" class="over" hidden><h2>재가 되었다</h2><p>잿불 곁에서 다시 일어선다</p><button class="btn main" id="riseBtn">다시 일어서기</button></div>
+  <div id="won" class="over" hidden><h2>잿불이 꺼졌다</h2></div>
+  <div id="ending" class="over" hidden>
+    <h2>재의 기사</h2>
+    <p class="txt">왕좌를 지키던 불은 꺼지고, 성당 마당에 처음으로 빛이 내려앉았다. 기사는 군주의 검 곁에 무릎을 꿇고, 오래 걸어온 길의 재를 털어 냈다.</p>
+    <div class="stats"><div><small>걸린 시간</small><b id="eTime">0:00</b></div><div><small>쓰러진 횟수</small><b id="eDeaths">0</b></div><div><small>마신 병</small><b id="eFlasks">0</b></div></div>
+    <button class="btn main" id="againBtn">다시 싸우기</button>
+  </div>
+  <div id="pause" class="over" hidden>
+    <h2>멈춤</h2>
+    <div class="col"><button class="btn main" id="resumeBtn">계속</button><button class="btn" id="soundBtn">소리 끄기</button></div>
+    <div class="keys"><kbd>WASD</kbd><span>이동</span><kbd>Space</kbd><span>짧게 구르기, 길게 달리기</span><kbd>좌클릭 · J</kbd><span>공격 (연타로 두 번 베기)</span><kbd>우클릭 · K</kbd><span>강공격, 자세를 크게 무너뜨린다</span><kbd>Shift · L</kbd><span>방패로 막기 (기력 소모)</span><kbd>R</kbd><span>잿불 병 마시기</span><kbd>Q · Tab</kbd><span>시선 고정</span><kbd>E</kbd><span>쉬기, 안개 지나기</span></div>
+  </div>
+  <div id="title" hidden>
+    <h1>재의 기사</h1>
+    <div class="sub">잿불 군주를 쓰러뜨려라</div>
+    <button class="btn main" id="startBtn">일어서기</button>
+    <div class="keys" id="tKeys"><span><kbd>WASD</kbd> 이동</span><span><kbd>좌클릭</kbd> 공격</span><span><kbd>우클릭</kbd> 강공격</span><span><kbd>Space</kbd> 구르기</span><span><kbd>Shift</kbd> 막기</span><span><kbd>R</kbd> 회복</span></div>
+    <div class="tkeys" id="tTouch" hidden>왼쪽 아무 곳이나 끌어 이동하고, 오른쪽 단추로 베고 구르고 막는다. 가로 화면을 권한다.</div>
+  </div>
+  <div id="loading">재의 기사<div class="bar"><i id="loadbar"></i></div></div>
+  <div id="fade"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

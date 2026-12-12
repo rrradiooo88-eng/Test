@@ -5,9 +5,8 @@ var World = (function () {
   var R, scene, camera, W = 1, H = 1, TEX = {}, root = null, grid = null, kind = 'village';
   var hemi, sun, carry, lightPool = [], sources = [], swayers = [], fx = [], time = 0, waterTex = null;
   var cam = { x: 0, z: 0, tx: 0, tz: 0, shake: 0, zoom: 1, free: false }, focus = { x: 0, y: 0 };
-  var BLOCK_H = { '#': 1.1, R: 1.7, '^': 0.62, '~': -0.22 }, TILT = 0.42;
-  var IMAGES = ['kai.webp', 'lira.webp', 'owen.webp', 'npc.webp', 'mon1.webp', 'mon2.webp', 'boss.webp', 'bld.webp', 'props.webp', 'icons.webp',
-    'tex_grass.jpg', 'tex_dirt.jpg', 'tex_cobble.jpg', 'tex_cave.jpg', 'tex_cliff.jpg', 'tex_water.jpg'];
+  var BLOCK_H = { '#': 2.8, '^': 0.5 }, TILT = 0.42;
+  var IMAGES = ['knight.webp', 'boss.webp', 'props.webp', 'tex_floor.jpg', 'tex_wall.jpg', 'tex_lava.jpg'];
 
   function init(canvas, progress) {
     R = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
@@ -58,45 +57,56 @@ var World = (function () {
   function tileH(x, y) {
     if (y < 0 || x < 0 || !grid || y >= grid.length || x >= grid[0].length) return -3;
     var t = grid[y][x];
-    if (t === 'R' && (isFloor(x, y - 1) || isFloor(x - 1, y - 1) || isFloor(x + 1, y - 1)) && !isFloor(x, y + 1)) return 0.3;
+    if (t === '#' && (isFloor(x, y - 1) || isFloor(x - 1, y - 1) || isFloor(x + 1, y - 1)) && !isFloor(x, y + 1)) return 0.45;
     return BLOCK_H[t] || 0;
   }
   function hAt(x, y) { var h = tileH(Math.round(x), Math.round(y)); return h > 0 && h < 1 ? h : 0; } // standing height
   function buildTerrain() {
-    var B = { grass: new Batch(), dirt: new Batch(), cobble: new Batch(), cave: new Batch(), cliff: new Batch(), top: new Batch(), water: new Batch(), bed: new Batch() };
-    var ledge = kind === 'mine' ? 'cave' : 'grass';
-    var TOP = { '.': 'grass', ':': 'dirt', '=': 'cobble', ',': 'cave', '#': kind === 'mine' ? 'top' : 'grass', R: 'top', '^': ledge, '~': 'bed' };
+    var B = { floor: new Batch(), lava: new Batch(), wall: new Batch(), top: new Batch(), step: new Batch() };
+    var TOP = { '.': 'floor', ',': 'lava', '#': 'top', '^': 'step' };
     var Hh = grid.length, Ww = grid[0].length, s = 3;
     for (var y = 0; y < Hh; y++) for (var x = 0; x < Ww; x++) {
       var t = grid[y][x]; if (t === ' ') continue;
       var h = tileH(x, y), x0 = x - .5, x1 = x + .5, z0 = y - .5, z1 = y + .5;
-      var br = 0.86 + 0.16 * hash(x, y), col = [br, br, br];
-      if (t === 'R') {
+      var br = 0.84 + 0.18 * hash(x, y), col = [br, br, br];
+      if (t === '#') {
         var near = false;
-        for (var dy = -1; dy <= 1 && !near; dy++) for (var dx = -1; dx <= 1; dx++) { var q = (grid[y + dy] || '')[x + dx]; if (q && q !== 'R' && q !== ' ') { near = true; break; } }
+        for (var dy = -1; dy <= 1 && !near; dy++) for (var dx = -1; dx <= 1; dx++) { var q = (grid[y + dy] || '')[x + dx]; if (q && q !== '#' && q !== ' ') { near = true; break; } }
         if (!near) continue;
       }
-      B[TOP[t] || 'cave'].quad([x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0], [0, 1, 0], [[x0 / s, z0 / s], [x0 / s, z1 / s], [x1 / s, z1 / s], [x1 / s, z0 / s]], [col, col, col, col]);
-      if (t === '~') B.water.quad([x0, -0.08, z0], [x0, -0.08, z1], [x1, -0.08, z1], [x1, -0.08, z0], [0, 1, 0], [[x0 / 4, z0 / 4], [x0 / 4, z1 / 4], [x1 / 4, z1 / 4], [x1 / 4, z0 / 4]], [col, col, col, col]);
+      B[TOP[t] || 'floor'].quad([x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0], [0, 1, 0], [[x0 / s, z0 / s], [x0 / s, z1 / s], [x1 / s, z1 / s], [x1 / s, z0 / s]], [col, col, col, col]);
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
         var nx = x + d[0], ny = y + d[1], edge = nx < 0 || ny < 0 || nx >= Ww || ny >= Hh;
-        var nh = edge ? (kind === 'mine' ? -0.4 : -2.6) : tileH(nx, ny);
+        var nh = edge ? -0.4 : tileH(nx, ny);
         if (!edge && grid[ny][nx] === ' ') return;
         if (nh >= h - 0.001) return;
-        var cb = [.5, .46, .46], ct = [1, .97, .95], b = B.cliff, ss = 2.2;
-        if (d[0] === 1) b.quad([x1, nh, z1], [x1, nh, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], [[z1 / ss, nh / ss], [z0 / ss, nh / ss], [z0 / ss, h / ss], [z1 / ss, h / ss]], [cb, cb, ct, ct]);
-        if (d[0] === -1) b.quad([x0, nh, z0], [x0, nh, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], [[z0 / ss, nh / ss], [z1 / ss, nh / ss], [z1 / ss, h / ss], [z0 / ss, h / ss]], [cb, cb, ct, ct]);
-        if (d[1] === 1) b.quad([x0, nh, z1], [x1, nh, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], [[x0 / ss, nh / ss], [x1 / ss, nh / ss], [x1 / ss, h / ss], [x0 / ss, h / ss]], [cb, cb, ct, ct]);
-        if (d[1] === -1) b.quad([x1, nh, z0], [x0, nh, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], [[x1 / ss, nh / ss], [x0 / ss, nh / ss], [x0 / ss, h / ss], [x1 / ss, h / ss]], [cb, cb, ct, ct]);
+        var cb = [.42, .38, .36], ct = [.95, .92, .9], bb = t === '^' ? B.step : B.wall, ss = 2.4;
+        if (d[0] === 1) bb.quad([x1, nh, z1], [x1, nh, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], [[z1 / ss, nh / ss], [z0 / ss, nh / ss], [z0 / ss, h / ss], [z1 / ss, h / ss]], [cb, cb, ct, ct]);
+        if (d[0] === -1) bb.quad([x0, nh, z0], [x0, nh, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], [[z0 / ss, nh / ss], [z1 / ss, nh / ss], [z1 / ss, h / ss], [z0 / ss, h / ss]], [cb, cb, ct, ct]);
+        if (d[1] === 1) bb.quad([x0, nh, z1], [x1, nh, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], [[x0 / ss, nh / ss], [x1 / ss, nh / ss], [x1 / ss, h / ss], [x0 / ss, h / ss]], [cb, cb, ct, ct]);
+        if (d[1] === -1) bb.quad([x1, nh, z0], [x0, nh, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], [[x1 / ss, nh / ss], [x0 / ss, nh / ss], [x0 / ss, h / ss], [x1 / ss, h / ss]], [cb, cb, ct, ct]);
       });
     }
-    var mine = kind === 'mine';
-    B.grass.mesh(texMat('tex_grass', kind === 'forest' ? 0xb8d0b0 : 0xffffff)); B.dirt.mesh(texMat('tex_dirt')); B.cobble.mesh(texMat('tex_cobble'));
-    B.cave.mesh(texMat('tex_cave', 0xc0c8dc)); B.cliff.mesh(texMat('tex_cliff', mine ? 0x7a8096 : 0xffffff));
-    B.top.mesh(texMat('tex_cave', 0x2e3446)); B.bed.mesh(texMat('tex_dirt', 0x445060));
-    var wm = texMat('tex_water'); wm.transparent = true; wm.opacity = 0.82; wm.emissive = new THREE.Color(0x0a2030);
-    var w = B.water.mesh(wm); waterTex = w ? wm.map : null;
+    var under = new THREE.Mesh(new THREE.PlaneGeometry(Ww + 60, Hh + 60), texMat('tex_wall', 0x2a2624)); under.material.map.repeat.set((Ww + 60) / 3, (Hh + 60) / 3);
+    under.material.vertexColors = false; under.rotation.x = -Math.PI / 2; under.position.set(Ww / 2, -0.42, Hh / 2); root.add(under);
+    B.floor.mesh(texMat('tex_floor', 0xbab4ae));
+    lavaMat = texMat('tex_lava', 0xffffff); lavaMat.emissive = new THREE.Color(0xff5a1a); lavaMat.emissiveMap = TEX.tex_lava; lavaMat.emissiveIntensity = 0.55; B.lava.mesh(lavaMat);
+    B.wall.mesh(texMat('tex_wall', 0xb0a8a4)); B.top.mesh(texMat('tex_wall', 0x3a3634)); B.step.mesh(texMat('tex_floor', 0xb8b0aa));
   }
+  var lavaMat = null;
+  // a soft-edged glowing crack in the floor
+  function lavaPool(x, y, r) {
+    var t = TEX.tex_lava.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r / 1.6, r / 1.6);
+    var a = canvasTex('lavaAlpha', function (c, s) {
+      var g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, '#fff'); g.addColorStop(.55, '#eee'); g.addColorStop(.85, '#555'); g.addColorStop(1, '#000');
+      c.fillStyle = g; c.fillRect(0, 0, s, s);
+      for (var i = 0; i < 40; i++) { var an = Math.random() * 6.28, rr = s * (.36 + Math.random() * .14); c.fillStyle = 'rgba(0,0,0,' + (.3 + Math.random() * .5) + ')'; c.beginPath(); c.arc(s / 2 + Math.cos(an) * rr, s / 2 + Math.sin(an) * rr, s * (.04 + Math.random() * .08), 0, 6.3); c.fill(); }
+    }, 256);
+    var m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshLambertMaterial({ map: t, alphaMap: a, transparent: true, depthWrite: false, emissive: 0xff5a1a, emissiveMap: t, emissiveIntensity: kind === 'rage' ? 1.1 : 0.6 }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = hash(x, y) * 6; m.position.set(x, 0.02, y); m.receiveShadow = true; root.add(m);
+    lavaMats.push(m.material); return m;
+  }
+  var lavaMats = [];
 
   /* ---------- sprites ---------- */
   function Sprite(atlas, frames, h, opts) {
@@ -119,12 +129,12 @@ var World = (function () {
     if (frame !== this.frame) {
       var u0 = f[0] / img.width, u1 = (f[0] + f[2]) / img.width, v1 = 1 - f[1] / img.height, v0 = 1 - (f[1] + f[3]) / img.height;
       var uv = this.mesh.geometry.attributes.uv; uv.setXY(0, u0, v1); uv.setXY(1, u1, v1); uv.setXY(2, u0, v0); uv.setXY(3, u1, v0); uv.needsUpdate = true;
-      this.frame = frame; this.fw = f[2] * this.k; this.fh = f[3] * this.k;
+      this.frame = frame; this.fw = f[2] * this.k; this.fh = f[3] * this.k; this.ax = f[4] === undefined ? 0.5 : f[4];
     }
     this.flip = !!flip;
     this.mesh.scale.set(this.fw * (this.flip ? -1 : 1) * this.sx, this.fh * this.sy, 1);
   };
-  Sprite.prototype.at = function (x, y, z) { this.mesh.position.set(x, y, z); };
+  Sprite.prototype.at = function (x, y, z) { var o = (0.5 - this.ax) * this.fw * this.sx; this.mesh.position.set(x + (this.flip ? -o : o), y, z); };
   Sprite.prototype.tint = function (hex, k) { this.mesh.material.emissive.set(hex); this.mesh.material.emissiveIntensity = k; };
   Sprite.prototype.untint = function () { this.mesh.material.emissive.set(0xffffff); this.mesh.material.emissiveIntensity = this.baseGlow; };
   Sprite.prototype.opacity = function (o) { this.mesh.material.opacity = o; this.mesh.material.transparent = true; };
@@ -300,25 +310,30 @@ var World = (function () {
 
   /* ---------- building a level ---------- */
   var LOOK = {
-    village: { sky: [0x0f1a33, 0x3a3554], fog: [0x1c2440, 18, 44], hemi: [0x8a9cd8, 0x2a2230, 0.5], sun: [0x8fa4ff, 0.55], carry: [1.1, 7], motes: 0xffe6a0 },
-    forest:  { sky: [0x07130f, 0x1d3328], fog: [0x0f1f1a, 14, 36], hemi: [0x7fa89a, 0x1a2218, 0.46], sun: [0x9fc8d0, 0.42], carry: [1.4, 8], motes: 0xc8ff9a },
-    mine:    { sky: [0x020308, 0x080b14], fog: [0x04060c, 12, 30], hemi: [0x55688f, 0x16141c, 0.34], sun: [0x9fb0ff, 0.06], carry: [2.0, 9.5], motes: 0xffb080 }
+    ash:  { sky: [0x2a2a30, 0x6a625c], fog: [0x3a3634, 16, 40], hemi: [0xb8b4c0, 0x2a2224, 0.55], sun: [0xffd0a0, 0.55], carry: [0.9, 7], motes: 0xffb070 },
+    rage: { sky: [0x1a0c08, 0x5a2414], fog: [0x2a1410, 14, 36], hemi: [0xc09080, 0x2a1210, 0.5], sun: [0xff8a4a, 0.7], carry: [0.9, 7], motes: 0xff7030 }
   };
-  function build(g, k) {
-    if (root) { scene.remove(root); root.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
-    root = new THREE.Group(); scene.add(root);
-    sources = []; swayers = []; fx = []; grid = g; kind = k; ov = null;
-    if (!P) makeParticles(); root.add(P); pd.forEach(function (p) { p.l = 0; });
-    var L = LOOK[k];
+  function setLook(k) {
+    var L = LOOK[k]; kind = k;
     var cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; var x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, '#' + new THREE.Color(L.sky[0]).getHexString()); gr.addColorStop(1, '#' + new THREE.Color(L.sky[1]).getHexString()); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
     var st = new THREE.CanvasTexture(cv); st.encoding = THREE.sRGBEncoding; scene.background = st;
     scene.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2]);
     hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
-    sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.castShadow = k !== 'mine';
+    sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
     carry.intensity = L.carry[0]; carry.distance = L.carry[1];
-    buildTerrain(); buildOverlay();
-    makeMotes(k === 'mine' ? 40 : 34, L.motes);
+    if (motes) motes.material.color.set(L.motes);
+    if (lavaMat) lavaMat.emissiveIntensity = k === 'rage' ? 1.1 : 0.55;
+    lavaMats.forEach(function (m) { m.emissiveIntensity = k === 'rage' ? 1.25 : 0.6; });
+  }
+  function build(g, k) {
+    if (root) { scene.remove(root); root.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
+    root = new THREE.Group(); scene.add(root);
+    sources = []; swayers = []; fx = []; grid = g; ov = null; motes = null; lavaMats = [];
+    if (!P) makeParticles(); root.add(P); pd.forEach(function (p) { p.l = 0; });
+    buildTerrain();
+    makeMotes(60, LOOK[k].motes);
+    setLook(k);
   }
 
   /* ---------- per frame ---------- */
@@ -326,6 +341,7 @@ var World = (function () {
     if (!root) return;
     time += dt;
     if (target && !cam.free) { cam.tx = target.x; cam.tz = target.y; }
+    if (cam.wantDist) cam.dist += (cam.wantDist - cam.dist) * (1 - Math.exp(-dt * 2.5));
     updateLights(); updateParticles(dt);
     if (waterTex) { waterTex.offset.x = Math.sin(time * 0.3) * 0.05; waterTex.offset.y = time * 0.015; }
     for (var i = fx.length - 1; i >= 0; i--) {
@@ -341,7 +357,7 @@ var World = (function () {
       p.needsUpdate = true;
     }
     var sx = 0, sy = 0; if (cam.shake > 0.01) { sx = (Math.random() - .5) * cam.shake; sy = (Math.random() - .5) * cam.shake; cam.shake *= Math.exp(-dt * 9); }
-    var dist = (W < H ? 17 : 15) * cam.zoom;
+    var dist = (cam.dist || (W < H ? 17 : 15)) * cam.zoom * (W < H ? 1.25 : 1);
     camera.position.set(cam.x + sx, 0.4 + dist * 0.76 + sy, cam.z + dist * 0.65); camera.lookAt(cam.x + sx, 0.4 + sy, cam.z - 0.3);
     sun.position.set(cam.x - 12, 18, cam.z + 6); sun.target.position.set(cam.x, 0, cam.z);
     if (target) carry.position.set(target.x + 0.25, hAt(target.x, target.y) + 1.5, target.y + 0.5);
@@ -372,6 +388,6 @@ var World = (function () {
     init: init, build: build, toGround: toGround, update: update, render: render, project: project, shake: shake, snap: snap, look: look, tileH: tileH, hAt: hAt, isFloor: isFloor,
     Sprite: Sprite, prop: prop, removeProp: removeProp, swapProp: swapProp, shadowBlob: shadowBlob, glow: glow, groundRing: groundRing, drop: function (o) { root.remove(o); },
     addLight: addLight, removeLight: removeLight, slash: slash, ring: ring, bolt: bolt, flash: flash, beam: beam, sparks: sparks, paint: paint,
-    get time() { return time; }, cam: cam, TEX: TEX
+    get time() { return time; }, cam: cam, TEX: TEX, setLook: setLook, lavaPool: lavaPool, add: function (o) { root.add(o); return o; }, canvasTex: canvasTex, radial: radial
   };
 })();
