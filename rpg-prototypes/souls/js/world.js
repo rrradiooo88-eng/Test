@@ -26,8 +26,13 @@ var World = (function () {
     var total = IMAGES.length + MODELS.length;
     var glbs = MODELS.map(function (f) {
       return new Promise(function (res) {
-        new THREE.GLTFLoader().load('a/' + f, function (g) { GLB[f.replace(/\.\w+$/, '')] = g; done++; progress(done / total); res(); },
-          undefined, function (e) { console.error('model', f, e); done++; progress(done / total); res(); });
+        // models ship as base64 text (.glb.txt) so any static host serves them
+        var fail = function (e) { console.error('model', f, e); done++; progress(done / total); res(); };
+        fetch('a/' + f + '.txt').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (txt) {
+          var bin = atob(txt.trim()), buf = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+          new THREE.GLTFLoader().parse(buf.buffer, '', function (g) { GLB[f.replace(/\.\w+$/, '')] = g; done++; progress(done / total); res(); }, fail);
+        }).catch(fail);
       });
     });
     return Promise.all(glbs.concat(IMAGES.map(function (f) {
