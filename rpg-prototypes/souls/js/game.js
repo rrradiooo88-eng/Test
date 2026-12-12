@@ -2,9 +2,6 @@
 'use strict';
 var Game = (function () {
   /* ---------- tuning ---------- */
-  var KF = { front: 0, frontWalk: 1, back: 2, backWalk: 3, side: 4, sideWalk: 5, sprint: 6, block: 7, drink: 8, hurt: 9,
-    wind: 10, slash: 11, back2: 12, heavyWind: 13, heavyHit: 14, roll: 15, rollEnd: 16, thrust: 17, down: 18, kneel: 19 };
-  var BF = { idle: 0, walk: 1, overWind: 2, slam: 3, sweepWind: 4, sweep: 5, thrust: 6, leap: 7, land: 8, roar: 9, stagger: 10, hurt: 11, fireRaise: 12, stomp: 13, die: 14, ash: 15 };
   var P_MAX = { hp: 100, st: 100 }, FLASKS = 4, BOSS_HP = 1500, POISE = 150;
   var COST = { light: 15, heavy: 30, roll: 22, sprint: 16 };
 
@@ -79,13 +76,17 @@ var Game = (function () {
   /* ---------- the knight ---------- */
   function newKnight() {
     var k = { x: START.x, y: START.y, hp: P_MAX.hp, st: P_MAX.st, flasks: FLASKS, s: 'idle', t: 0, fx: 0, fy: -1, flip: false, dir: 'back', combo: 0, stT: 0, iframe: false, chain: false, hitDone: false, sprint: false, walk: 0, vx: 0, vy: 0, healDone: false, hurtFlash: 0 };
-    k.spr = new World.Sprite('knight', null, 2.05, {}); k.shadow = World.shadowBlob(1.0);
+    k.act = new World.Actor('knight', 1.95, { metal: 0.5 }); k.shadow = World.shadowBlob(1.0); k.yaw = Math.PI;
+    k.sword = k.act.attach('RightHand', World.makeSword(0.92, 0.075, false));
+    k.shieldObj = k.act.attach('LeftForeArm', World.makeShield(0.62, 0.86, shieldTex()));
+    k.act.pose('idle', 0);
     return k;
   }
   function newBoss() {
     var c = { x: BOSS_START.x, y: BOSS_START.y, h: 0, hp: BOSS_HP, poise: POISE, poiseT: 0, s: 'sleep', t: 0, atk: null, flip: true, face: Math.PI / 2, cd: 1.2, phase: 1, lastAtk: [], flash: 0, dmgShown: 0 };
-    c.spr = new World.Sprite('boss', null, 5.4, { glow: 0.42 }); c.shadow = World.shadowBlob(3.4);
-    c.spr.set(BF.idle, true);
+    c.act = new World.Actor('boss', 4.8, { glow: 1.2, metal: 0.5 }); c.shadow = World.shadowBlob(3.4); c.yaw = -Math.PI / 2;
+    c.sword = c.act.attach('RightHand', World.makeSword(1.75, 0.26, true));
+    c.act.pose('b_idle', 0);
     return c;
   }
   function inputDir() {
@@ -243,7 +244,7 @@ var Game = (function () {
     b.speed = b.phase > 1 ? 1.16 : 1;
     if (name === 'roar') Sound.play('roar');
   }
-  function bossFrame(name) { b.frame = BF[name]; }
+  function bossFrame(name) { b.frame = name; }
   function updateBoss(dt) {
     if (!b) return;
     var A;
@@ -269,7 +270,7 @@ var Game = (function () {
       case 'atk':
         A = b.atk; b.t += dt * b.speed;
         var fr = A.frames[0][1]; A.frames.forEach(function (f) { if (b.t >= f[0]) fr = f[1]; }); bossFrame(fr);
-        if (b.atkName === 'fslam' && b.t < A.hit) World.sparks(b.x + (b.flip ? -1 : 1) * 0.8, b.y, 4.6, 0xff7030, 1, 1.5, 0.5, -1);
+        if (b.atkName === 'fslam' && b.t < A.hit) World.sparks(b.x + Math.cos(b.face) * 0.9, b.y + Math.sin(b.face) * 0.9, 4.6, 0xff7030, 1, 1.5, 0.5, -1);
         if (b.t < A.track) { turnTo(dt, 5); }
         showDecal(A);
         if (A.dash && b.t >= A.dash[0] && b.t <= A.dash[1]) {
@@ -433,40 +434,65 @@ var Game = (function () {
     setTimeout(function () { UIx.ending({ deaths: stats.deaths, flasks: stats.flasks, mins: Math.floor(secs / 60), secs: secs % 60, tries: stats.tries }); }, 3800);
   }
 
-  /* ---------- sprites per frame ---------- */
-  function poseKnight(dt) {
-    var f, flip = p.flip, s = p.s;
-    if (s === 'idle' || s === 'move') {
-      var walkF = Math.floor(p.walk * 1.3) % 2 === 1;
-      if (p.sprint) f = KF.sprint;
-      else if (Math.abs(p.fy) > Math.abs(p.fx) * 1.25) f = p.fy < 0 ? (s === 'move' && walkF ? KF.backWalk : KF.back) : (s === 'move' && walkF ? KF.frontWalk : KF.front);
-      else f = s === 'move' && walkF ? KF.sideWalk : KF.side;
-      if (f === KF.front || f === KF.back || f === KF.frontWalk || f === KF.backWalk) flip = false;
-    } else if (s === 'block') f = KF.block;
-    else if (s === 'light') f = p.combo ? (p.t < 0.12 ? KF.slash : KF.back2) : (p.t < 0.15 ? KF.wind : KF.slash);
-    else if (s === 'heavy') f = p.t < 0.5 ? KF.heavyWind : KF.heavyHit;
-    else if (s === 'riposte') f = KF.thrust;
-    else if (s === 'roll') f = p.t < 0.36 ? KF.roll : KF.rollEnd;
-    else if (s === 'heal') f = KF.drink;
-    else if (s === 'hurt') f = KF.hurt;
-    else if (s === 'down') f = p.t < 0.85 ? KF.down : KF.rollEnd;
-    else if (s === 'dead') f = p.t < 0.6 ? KF.hurt : KF.kneel;
-    else f = KF.side;
-    p.spr.sy = (s === 'idle' ? 1 + Math.sin(World.time * 2.2) * 0.012 : 1);
-    p.spr.set(f, flip);
-    p.spr.at(p.x, 0, p.y + 0.05);
-    if (p.hurtFlash > 0) { p.hurtFlash -= dt; p.spr.tint(0xff3020, 1.2); } else if (p.iframe && s === 'roll') p.spr.tint(0xc8d8ff, 0.5); else p.spr.untint();
-    p.shadow.position.set(p.x, 0.03, p.y + 0.05);
+  /* ---------- 3D actors per frame ---------- */
+  function shieldTex() {
+    var c = document.createElement('canvas'); c.width = c.height = 256; var x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#9aa0a8'); g.addColorStop(0.5, '#5d6168'); g.addColorStop(1, '#3a3d42'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 260; i++) { x.fillStyle = 'rgba(' + (Math.random() < .5 ? '0,0,0' : '255,255,255') + ',' + (Math.random() * .07) + ')'; x.fillRect(Math.random() * 256, Math.random() * 256, Math.random() * 30, 1 + Math.random() * 2); }
+    x.strokeStyle = '#8a6a34'; x.lineWidth = 14; x.strokeRect(10, 10, 236, 236);
+    x.save(); x.translate(128, 112); x.fillStyle = '#b08a44'; x.strokeStyle = '#5a4020'; x.lineWidth = 3;
+    for (var r = 0; r < 12; r++) { x.rotate(Math.PI / 6); x.beginPath(); x.moveTo(-9, 22); x.lineTo(0, 62); x.lineTo(9, 22); x.closePath(); x.fill(); x.stroke(); }
+    x.beginPath(); x.arc(0, 0, 26, 0, Math.PI * 2); x.fill(); x.stroke(); x.restore();
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
   }
+  // map game-time t (0..T, impact at hitT) onto a clip span a..e whose impact frame is h
+  function seg(t, T, hitT, a, h, e) { return t < hitT ? a + (h - a) * (t / hitT) : h + (e - h) * Math.min(1, (t - hitT) / Math.max(0.01, T - hitT)); }
+  function lerpAng(a, b, k) { var d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
+  function poseKnight(dt) {
+    var A = p.act, s = p.s, t = p.t;
+    if (s === 'idle') A.pose('idle', World.time % A.dur('idle'), 0.2);
+    else if (s === 'move') { if (p.sprint) A.pose('run', (p.walk / 6.6 * 1.05) % A.dur('run'), 0.16); else A.pose('walk', (p.walk / 4.0 * 0.95) % A.dur('walk'), 0.18); }
+    else if (s === 'block') A.pose('block', 0.3 + Math.min(t, 0.25) * 1.6 + Math.sin(World.time * 2) * 0.05, 0.1);
+    else if (s === 'light') { if (p.combo) A.pose('slash2', seg(t, 0.56, 0.12, 0.95, 1.32, 2.0), 0.08); else A.pose('slash', seg(t, 0.56, 0.15, 0.5, 0.92, 1.5), 0.08); }
+    else if (s === 'heavy') A.pose('heavy', seg(t, 1.02, 0.5, 0.25, 1.35, 2.2), 0.1);
+    else if (s === 'riposte') A.pose('heavy', seg(t, 0.95, 0.3, 0.85, 1.35, 2.2), 0.08);
+    else if (s === 'roll') A.pose('roll', Math.min(1.75, t / 0.56 * 1.7), 0.06);
+    else if (s === 'heal') A.pose('drink', 1.8 + t / 1.05 * 3.4, 0.15);
+    else if (s === 'hurt') A.pose('hit', Math.min(1.2, t * 1.8), 0.06);
+    else if (s === 'down') { if (t < 0.8) A.pose('down', Math.min(2.4, t * 2.6), 0.08); else A.pose('idle', 0.2, 0.35); }
+    else if (s === 'dead') A.pose('dead', Math.min(2.95, t * 1.1), 0.1);
+    var want = Math.atan2(p.fx, p.fy);
+    if (s === 'roll') want = Math.atan2(p.rx, p.ry);
+    p.yaw = lerpAng(p.yaw, want, Math.min(1, dt * (s === 'move' || s === 'idle' ? 14 : 22)));
+    A.place(p.x, 0, p.y, p.yaw); A.update(dt);
+    if (p.hurtFlash > 0) { p.hurtFlash -= dt; A.tint(0xff3020, 0.45); A.flash(true); } else A.flash(false);
+    p.shadow.position.set(p.x, 0.03, p.y);
+  }
+  var BOSS_CLIP = {
+    slam: ['b_slam', 0.35, 1.55, 1.87], fslam: ['b_slam', 0.35, 1.55, 1.87], sweep: ['b_sweep', 1.35, 2.4, 3.7],
+    thrust: ['b_thrust', 0, 0.95, 3.0], leap: ['b_leap', 0.25, 1.69, 3.0], stomp: ['b_leap', 1.15, 1.69, 2.6], roar: ['b_roar', 0.4, 1.55, 4.2]
+  };
   function poseBoss(dt) {
     if (!b) return;
-    var f = b.frame === undefined ? BF.idle : b.frame;
-    b.spr.sy = b.s === 'idle' ? 1 + Math.sin(World.time * 1.6) * 0.01 : 1;
-    b.spr.set(f, b.flip);
-    b.spr.at(b.x, b.h, b.y + 0.1);
-    var glow = b.phase > 1 ? 0.62 + Math.sin(World.time * 7) * 0.08 : 0.42;
-    if (b.flash > 0) b.spr.tint(0xffffff, 1.6); else if (b.s === 'stagger') b.spr.tint(0xffe0a0, 0.75 + Math.sin(World.time * 10) * 0.2); else { b.spr.tint(b.phase > 1 ? 0xffb080 : 0xffffff, glow); }
-    b.shadow.position.set(b.x, 0.03, b.y + 0.1); var sc = 1 / (1 + b.h * 0.25); b.shadow.scale.set(sc, sc, sc);
+    var A = b.act, t = b.t, fr = b.frame, sink = 0;
+    if (b.s === 'atk') {
+      var C = BOSS_CLIP[b.atkName], AT = b.atk, hitT = AT.hit !== undefined ? AT.hit : AT.dash ? AT.dash[0] : AT.end * 0.5;
+      A.pose(C[0], seg(t, AT.end, hitT, C[1], C[2], C[3]), 0.16);
+    } else if (b.s === 'intro') A.pose(t < 1.6 ? 'b_idle' : 'b_roar', t < 1.6 ? t % 1.7 : 0.9 + (t - 1.6) * 1.1, 0.3);
+    else if (b.s === 'stagger') A.pose('hit', t < 2.6 ? Math.min(0.62, t * 1.2) + Math.sin(World.time * 3) * 0.03 : 0.62 + (t - 2.6) * 1.6, 0.12);
+    else if (b.s === 'hurt') A.pose('hit', Math.min(1.3, t * 1.7), 0.08);
+    else if (b.s === 'dying') { A.pose('b_death', Math.min(2.2, t), 0.15); if (t > 2.4) sink = Math.min(3, (t - 2.4) * 0.9); }
+    else if (fr === 'walk' || b.s === 'walk') { b.walkT = (b.walkT || 0) + dt * (b.s === 'walk' ? 1.6 : 1.1); A.pose('b_walk', b.walkT % A.dur('b_walk'), 0.25); }
+    else A.pose('b_idle', World.time % A.dur('b_idle'), 0.25);
+    var want = Math.atan2(Math.cos(b.face), Math.sin(b.face));
+    if (b.s === 'sleep') want = Math.atan2(p.x - b.x, p.y - b.y);
+    if (b.leapFrom && b.leapTo && b.s === 'atk') want = Math.atan2(b.leapTo.x - b.leapFrom.x, b.leapTo.y - b.leapFrom.y);
+    b.yaw = lerpAng(b.yaw, want, Math.min(1, dt * 10));
+    A.place(b.x, b.h - sink, b.y, b.yaw); A.update(dt);
+    if (b.flash > 0) { A.tint(0xffe8d0, 0.32); A.flash(true); }
+    else if (b.s === 'stagger' && Math.sin(World.time * 12) > 0.4) { A.tint(0xffd080, 0.35); A.flash(true); }
+    else { A.flash(false); A.glow(b.phase > 1 ? 2.2 + Math.sin(World.time * 7) * 0.4 : 1.2); }
+    b.shadow.position.set(b.x, 0.03, b.y); var sc = (1 / (1 + b.h * 0.25)) * (sink ? Math.max(0, 1 - sink / 2) : 1); b.shadow.scale.set(sc, sc, sc);
     if (b.phase > 1 && b.s !== 'dying' && Math.random() < dt * 22) World.sparks(b.x + rnd(-1.2, 1.2), b.y, rnd(1, 4.5) + b.h, Math.random() < 0.6 ? 0xff7030 : 0xffc060, 1, 1, 0.9, -2);
   }
 

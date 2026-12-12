@@ -40,7 +40,7 @@ var UIx = (function () {
   function banner(t) { var b = $('banner'); b.textContent = t; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
   function place(n, s) { var p = $('place'); p.querySelector('b').textContent = n; p.querySelector('small').textContent = s; p.classList.add('on'); setTimeout(function () { p.classList.remove('on'); }, 3200); }
   function float(u, txt, cls) {
-    var h = u.spr ? (u === Game.b ? 3.6 + (u.h || 0) : 2.2) : 2;
+    var h = u.act ? (u === Game.b ? 4.6 + (u.h || 0) : 2.1) : 2;
     var q = World.project(u.x + (Math.random() - .5) * 0.6, h, u.y); if (!q.on) return;
     var d = document.createElement('div'); d.className = 'fl ' + (cls || ''); d.textContent = txt; d.style.left = q.x + 'px'; d.style.top = q.y + 'px';
     $('floats').appendChild(d); setTimeout(function () { d.remove(); }, 950);

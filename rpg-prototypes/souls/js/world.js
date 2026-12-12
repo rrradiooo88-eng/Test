@@ -6,7 +6,8 @@ var World = (function () {
   var hemi, sun, carry, lightPool = [], sources = [], swayers = [], fx = [], time = 0, waterTex = null;
   var cam = { x: 0, z: 0, tx: 0, tz: 0, shake: 0, zoom: 1, free: false }, focus = { x: 0, y: 0 };
   var BLOCK_H = { '#': 2.8, '^': 0.5 }, TILT = 0.42;
-  var IMAGES = ['knight.webp', 'boss.webp', 'props.webp', 'tex_floor.jpg', 'tex_wall.jpg', 'tex_lava.jpg'];
+  var MODELS = ['knight.glb', 'boss.glb'], GLB = {};
+  var IMAGES = ['props.webp', 'tex_floor.jpg', 'tex_wall.jpg', 'tex_lava.jpg'];
 
   function init(canvas, progress) {
     R = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
@@ -22,14 +23,21 @@ var World = (function () {
     for (var i = 0; i < 8; i++) { var L = new THREE.PointLight(0xffffff, 0, 6, 1.7); scene.add(L); lightPool.push(L); }
     resize(); window.addEventListener('resize', resize);
     var loader = new THREE.TextureLoader(), done = 0;
-    return Promise.all(IMAGES.map(function (f) {
+    var total = IMAGES.length + MODELS.length;
+    var glbs = MODELS.map(function (f) {
+      return new Promise(function (res) {
+        new THREE.GLTFLoader().load('a/' + f, function (g) { GLB[f.replace(/\.\w+$/, '')] = g; done++; progress(done / total); res(); },
+          undefined, function (e) { console.error('model', f, e); done++; progress(done / total); res(); });
+      });
+    });
+    return Promise.all(glbs.concat(IMAGES.map(function (f) {
       return new Promise(function (res) {
         loader.load('a/' + f, function (t) {
           t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy());
-          TEX[f.replace(/\.\w+$/, '')] = t; done++; progress(done / IMAGES.length); res();
-        }, undefined, function () { done++; progress(done / IMAGES.length); res(); });
+          TEX[f.replace(/\.\w+$/, '')] = t; done++; progress(done / total); res();
+        }, undefined, function () { done++; progress(done / total); res(); });
       });
-    }));
+    })));
   }
   function resize() { var c = R.domElement; W = c.clientWidth || window.innerWidth; H = c.clientHeight || window.innerHeight; R.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 46 : 32; camera.updateProjectionMatrix(); }
 
@@ -140,6 +148,100 @@ var World = (function () {
   Sprite.prototype.opacity = function (o) { this.mesh.material.opacity = o; this.mesh.material.transparent = true; };
   Sprite.prototype.remove = function () { root.remove(this.mesh); };
   Sprite.prototype.visible = function (v) { this.mesh.visible = v; };
+
+
+  /* ---------- skinned 3D actors ---------- */
+  // Every clip from every loaded model goes in one pool: both rigs share bone names.
+  var CLIPS = null;
+  function clipPool() {
+    if (CLIPS) return CLIPS;
+    CLIPS = {};
+    Object.keys(GLB).forEach(function (k) {
+      GLB[k].animations.forEach(function (c) {
+        // keep the body where the game puts it: drop sideways drift of the hips
+        c.tracks.forEach(function (t) {
+          if (/Hips\.position$/.test(t.name)) { var v = t.values, x0 = v[0], z0 = v[2]; for (var i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; } }
+        });
+        if (!CLIPS[c.name]) CLIPS[c.name] = c;
+      });
+    });
+    return CLIPS;
+  }
+  function Actor(key, height, opts) {
+    opts = opts || {};
+    var g = GLB[key], model = g.scene, self = this;
+    this.group = new THREE.Group(); this.inner = new THREE.Group(); this.group.add(this.inner); this.inner.add(model);
+    this.meshes = []; this.bones = {};
+    model.traverse(function (o) { if (o.isBone) self.bones[o.name] = o; });
+    // skinned meshes draw where their bones are, so measure the skeleton, not the mesh box
+    model.updateMatrixWorld(true);
+    var v = new THREE.Vector3(), top = -1e9, bot = 1e9;
+    Object.keys(this.bones).forEach(function (n) { self.bones[n].getWorldPosition(v); top = Math.max(top, v.y); bot = Math.min(bot, v.y); });
+    var h0 = (top - bot) * 1.04 || 1.8;
+    this.scale = height / h0; this.inner.scale.setScalar(this.scale); this.group.updateMatrixWorld(true);
+    model.traverse(function (o) {
+      if (o.isBone) self.bones[o.name] = o;
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+        var m = o.material; m.envMapIntensity = 0; if (m.metalness !== undefined) { m.metalness = Math.min(m.metalness, opts.metal || 0.55); m.roughness = Math.max(m.roughness, 0.45); }
+        self.baseEmissive = m.emissive ? m.emissive.clone() : new THREE.Color(0);
+        self.baseEI = m.emissiveIntensity; m.emissiveIntensity = (opts.glow || 1) * self.baseEI;
+        var fl = m.clone(); fl.emissiveMap = null; fl.emissive = new THREE.Color(0xffffff); fl.emissiveIntensity = 0.6;
+        self.meshes.push({ mesh: o, base: m, flash: fl });
+      }
+    });
+    this.glowK = opts.glow || 1;
+    this.mixer = new THREE.AnimationMixer(model); this.actions = {}; this.cur = null; this.prev = null; this.fadeT = 0; this.fadeD = 0.15;
+    var pool = clipPool();
+    Object.keys(pool).forEach(function (n) { var a = self.mixer.clipAction(pool[n]); a.play(); a.setEffectiveWeight(0); a.paused = true; self.actions[n] = a; });
+    root.add(this.group);
+  }
+  Actor.prototype.has = function (n) { return !!this.actions[n]; };
+  Actor.prototype.dur = function (n) { return this.actions[n] ? this.actions[n].getClip().duration : 1; };
+  // show clip n at time t (seconds into the clip); switching clips cross-fades
+  Actor.prototype.pose = function (n, t, fade) {
+    var a = this.actions[n]; if (!a) return;
+    if (this.cur !== n) { this.prev = this.cur; this.prevT = this.curT; this.cur = n; this.fadeT = 0; this.fadeD = fade === undefined ? 0.14 : fade; }
+    this.curT = t;
+  };
+  Actor.prototype.update = function (dt) {
+    var self = this; this.fadeT += dt;
+    var k = this.fadeD > 0 ? Math.min(1, this.fadeT / this.fadeD) : 1;
+    Object.keys(this.actions).forEach(function (n) {
+      var a = self.actions[n];
+      if (n === self.cur) { a.setEffectiveWeight(k); a.time = Math.max(0, Math.min(self.curT, a.getClip().duration - 0.001)); }
+      else if (n === self.prev && k < 1) { a.setEffectiveWeight(1 - k); a.time = Math.max(0, Math.min(self.prevT, a.getClip().duration - 0.001)); }
+      else a.setEffectiveWeight(0);
+    });
+    this.mixer.update(0);
+  };
+  Actor.prototype.place = function (x, h, y, yaw) { this.group.position.set(x, h, y); this.group.rotation.y = yaw; };
+  Actor.prototype.flash = function (on) { this.meshes.forEach(function (q) { q.mesh.material = on ? q.flash : q.base; }); };
+  Actor.prototype.tint = function (hex, k) { this.meshes.forEach(function (q) { q.flash.emissive.set(hex); q.flash.emissiveIntensity = k; }); };
+  Actor.prototype.glow = function (k) { var self = this; this.meshes.forEach(function (q) { q.base.emissiveIntensity = k * self.baseEI; }); };
+  Actor.prototype.attach = function (bone, obj) { var b = this.bones[bone]; if (b) { this.group.updateMatrixWorld(true); var ws = new THREE.Vector3(); b.getWorldScale(ws); obj.scale.multiplyScalar(1 / ws.x); b.add(obj); } return obj; };
+  Actor.prototype.bonePos = function (bone, v) { var b = this.bones[bone]; v = v || new THREE.Vector3(); if (b) b.getWorldPosition(v); return v; };
+
+  // weapons, built from primitives
+  function metal(color, opts) { return new THREE.MeshStandardMaterial(Object.assign({ color: color, metalness: 0.6, roughness: 0.42 }, opts || {})); }
+  function makeSword(len, wide, glow) {
+    var g = new THREE.Group(), blade = new THREE.Mesh(new THREE.BoxGeometry(wide, len, wide * 0.18), metal(glow ? 0x2a1a14 : 0xb8bcc4, glow ? { emissive: 0xff5a18, emissiveIntensity: 0.9, emissiveMap: canvasTex('bladeGlow', function (c, s) { c.fillStyle = '#000'; c.fillRect(0, 0, s, s); c.strokeStyle = '#ff8a3c'; c.lineWidth = s * 0.05; for (var i = 0; i < 9; i++) { c.beginPath(); var y = Math.random() * s; c.moveTo(s * 0.1, y); c.lineTo(s * 0.5, y + (Math.random() - .5) * s * .3); c.lineTo(s * 0.9, y + (Math.random() - .5) * s * .2); c.stroke(); } c.fillStyle = 'rgba(255,140,60,.9)'; c.fillRect(0, 0, s * 0.08, s); c.fillRect(s * 0.92, 0, s * 0.08, s); }, 128) } : {}));
+    blade.position.y = len / 2 + wide * 0.6; blade.castShadow = true; g.add(blade);
+    var tip = new THREE.Mesh(new THREE.ConeGeometry(wide * 0.5, wide * 1.4, 4), blade.material); tip.position.y = len + wide * 0.6 + wide * 0.7; tip.rotation.y = Math.PI / 4; tip.scale.z = 0.25; g.add(tip);
+    var guard = new THREE.Mesh(new THREE.BoxGeometry(wide * 4.2, wide * 0.5, wide * 0.6), metal(0x8a6a34)); guard.position.y = wide * 0.4; g.add(guard);
+    var grip = new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.28, wide * 0.28, wide * 3.2, 8), metal(0x3a2418, { metalness: 0.1, roughness: 0.8 })); grip.position.y = -wide * 1.3; g.add(grip);
+    var pom = new THREE.Mesh(new THREE.SphereGeometry(wide * 0.5, 10, 8), metal(0x8a6a34)); pom.position.y = -wide * 3; g.add(pom);
+    g.userData.len = len; return g;
+  }
+  function makeShield(w, h, tex) {
+    var sh = new THREE.Shape(); sh.moveTo(-w / 2, h * 0.5); sh.quadraticCurveTo(0, h * 0.58, w / 2, h * 0.5); sh.lineTo(w / 2, h * 0.05); sh.quadraticCurveTo(w * 0.42, -h * 0.3, 0, -h * 0.5); sh.quadraticCurveTo(-w * 0.42, -h * 0.3, -w / 2, h * 0.05); sh.closePath();
+    var geo = new THREE.ExtrudeGeometry(sh, { depth: w * 0.06, bevelEnabled: true, bevelThickness: w * 0.02, bevelSize: w * 0.025, bevelSegments: 2, curveSegments: 10 });
+    var uv = geo.attributes.uv, pos = geo.attributes.position;
+    for (var i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + w / 2) / w, (pos.getY(i) + h / 2) / h);
+    var face = new THREE.MeshStandardMaterial({ map: tex || null, color: tex ? 0xffffff : 0x8a8a90, metalness: 0.35, roughness: 0.55 });
+    var m = new THREE.Mesh(geo, [face, metal(0x8a6a34)]); m.castShadow = true;
+    var g = new THREE.Group(); m.position.z = -w * 0.03; g.add(m); return g;
+  }
 
   var texCache = {};
   function canvasTex(key, draw, size) {
@@ -386,7 +488,7 @@ var World = (function () {
 
   return {
     init: init, build: build, toGround: toGround, update: update, render: render, project: project, shake: shake, snap: snap, look: look, tileH: tileH, hAt: hAt, isFloor: isFloor,
-    Sprite: Sprite, prop: prop, removeProp: removeProp, swapProp: swapProp, shadowBlob: shadowBlob, glow: glow, groundRing: groundRing, drop: function (o) { root.remove(o); },
+    Sprite: Sprite, Actor: Actor, makeSword: makeSword, makeShield: makeShield, GLB: GLB, prop: prop, removeProp: removeProp, swapProp: swapProp, shadowBlob: shadowBlob, glow: glow, groundRing: groundRing, drop: function (o) { root.remove(o); },
     addLight: addLight, removeLight: removeLight, slash: slash, ring: ring, bolt: bolt, flash: flash, beam: beam, sparks: sparks, paint: paint,
     get time() { return time; }, cam: cam, TEX: TEX, setLook: setLook, lavaPool: lavaPool, add: function (o) { root.add(o); return o; }, canvasTex: canvasTex, radial: radial
   };
