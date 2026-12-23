@@ -14,7 +14,7 @@ const up = u => fetch(u, { signal: AbortSignal.timeout(1500) }).then(r => r.ok, 
 const nap = t => new Promise(r => setTimeout(r, t));
 const wait = async (u, sec) => { for (let i = 0; i < sec; i++) { if (await up(u)) return true; await nap(1000); } return false; };
 const kids = [], quit = m => { if (m) console.error('\n' + m); kids.forEach(k => k.kill()); process.exit(m ? 1 : 0); };
-process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit());
+process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
 
 const OLLAMA = 'http://127.0.0.1:11434', TTS = 'http://127.0.0.1:7788';
 if (!has('ollama', ['--version'])) quit('올라마가 없습니다. https://ollama.com/download 에서 설치한 뒤 다시 실행해 주세요.');
@@ -23,10 +23,15 @@ if (!has('ollama', ['show', model])) { console.log(`대답 모델(${model})을 �
 
 if (!await up(TTS + '/v1/health')) {
   if (!existsSync(bin('supertonic'))) {
-    const py = [['py', ['-3']], ['python3', []], ['python', []]].find(([c, a]) => has(c, [...a, '-c', 'import sys;sys.exit(sys.version_info<(3,9))']));
-    if (!py) quit('파이썬 3.9 이상이 없습니다. https://www.python.org/downloads 에서 설치한 뒤 다시 실행해 주세요.');
     console.log('음성 프로그램을 설치합니다. 처음 한 번만 걸립니다.');
-    if (!run(py[0], [...py[1], '-m', 'venv', venv]) || !run(bin('python'), ['-m', 'pip', 'install', '-q', 'supertonic[serve]==1.3.1'])) quit('음성 프로그램을 설치하지 못했습니다.');
+    const pkg = 'supertonic[serve]==1.3.1';
+    if (has('uv', ['--version'])) { // 맥 실행 파일은 파이썬까지 알아서 받는 도구를 쓴다
+      if (!run('uv', ['venv', '-q', '--clear', '--python', '3.12', venv]) || !run('uv', ['pip', 'install', '-q', '--python', bin('python'), pkg])) quit('음성 프로그램을 설치하지 못했습니다.');
+    } else {
+      const py = [['py', ['-3']], ['python3', []], ['python', []]].find(([c, a]) => has(c, [...a, '-c', 'import sys;sys.exit(sys.version_info<(3,9))']));
+      if (!py) quit('파이썬 3.9 이상이 없습니다. https://www.python.org/downloads 에서 설치한 뒤 다시 실행해 주세요.');
+      if (!run(py[0], [...py[1], '-m', 'venv', venv]) || !run(bin('python'), ['-m', 'pip', 'install', '-q', pkg])) quit('음성 프로그램을 설치하지 못했습니다.');
+    }
   }
   console.log('음성 프로그램을 켭니다. 처음에는 음성 모델 400MB를 받습니다.');
   kids.push(spawn(bin('supertonic'), ['serve', '--log-level', 'warning'], { stdio: 'inherit' }));
