@@ -2,12 +2,12 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { CAST, DEFAULT_MODEL, systemPrompt } from './characters.mjs';
+import { CAST, DEFAULT_MODEL, EXTRA_VOICE, systemPrompt } from './characters.mjs';
 import { ReplyParser } from './parser.mjs';
-import { openVoice } from './voice.mjs';
+import { openVoice, synth } from './voice.mjs';
 
 const E = process.env, DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
 // 대답은 올라마, 목소리는 수퍼토닉. 둘 다 내 컴퓨터에서 돌아서 돈이 들지 않는다.
 const LLM_URL = (E.LLM_URL || 'http://127.0.0.1:11434/v1').replace(/\/$/, '');
 const LLM_MODEL = E.LLM_MODEL || DEFAULT_MODEL;
@@ -50,7 +50,8 @@ async function chat(req, res, warm) {
   if (!Object.hasOwn(CAST, who) || !(text || warm)) { res.writeHead(400).end(); return; }
   const day = Math.min(22, Math.max(14, Number(b.day) || 14));
   const past = (Array.isArray(b.history) ? b.history : []).slice(-24).filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: String(m.content).slice(0, 600) }));
-  const messages = [{ role: 'system', content: systemPrompt(who, { day, told: !!b.told }) }, ...past, { role: 'user', content: text }];
+  const memo = (Array.isArray(b.memo) ? b.memo : []).slice(-10).map(m => String(m).slice(0, 200));
+  const messages = [{ role: 'system', content: systemPrompt(who, { day, told: !!b.told, named: !!b.named, memo }) }, ...past, { role: 'user', content: text }];
 
   if (warm) { // 인물 앞에 섰을 때 설정을 미리 읽혀 두면 첫 대답이 빨라진다
     res.writeHead(204).end(); messages.pop();
@@ -82,11 +83,28 @@ async function chat(req, res, warm) {
   out({ t: 'done', ms }); res.end();
 }
 
+// 정해진 대사를 소리로 만든다. 한 번 만든 것은 기억해 두고 다시 쓴다.
+const said = new Map();
+async function say(req, res) {
+  if (!/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415).end(); return; }
+  let b; try { b = await body(req); } catch { res.writeHead(400).end(); return; }
+  const v = Object.hasOwn(CAST, b.who) ? CAST[b.who] : Object.hasOwn(EXTRA_VOICE, b.who) ? EXTRA_VOICE[b.who] : null, text = String(b.text || '').slice(0, 200);
+  if (!v || !text) { res.writeHead(400).end(); return; }
+  const k = b.who + text;
+  if (!said.has(k)) {
+    said.set(k, synth({ url: TTS_URL, text, voice: v.voice, speed: v.speed, steps: TTS_STEPS }));
+    said.get(k).catch(() => said.delete(k));
+    if (said.size > 80) said.delete(said.keys().next().value);
+  }
+  try { const w = await said.get(k); res.writeHead(200, { 'content-type': 'audio/wav' }).end(w); } catch { res.writeHead(503).end(); }
+}
+
 http.createServer(async (req, res) => {
   try {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (req.method === 'POST' && p === '/api/chat') return await chat(req, res);
     if (req.method === 'POST' && p === '/api/warm') return await chat(req, res, true);
+    if (req.method === 'POST' && p === '/api/say') return await say(req, res);
     if (p === '/api/cast') {
       const voice = await ttsUp();
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
@@ -95,7 +113,7 @@ http.createServer(async (req, res) => {
     const f = path.join(DIR, p === '/' ? 'index.html' : p);
     if (!f.startsWith(DIR + path.sep)) throw 0;
     const d = await readFile(f);
-    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }).end(d);
+    res.writeHead(200, { 'cache-control': 'no-cache', 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }).end(d);
   } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
 }).listen(Number(E.PORT ?? 8790), E.HOST || '127.0.0.1', function () {
   console.log(`http://localhost:${this.address().port}`);

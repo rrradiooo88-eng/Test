@@ -16,17 +16,21 @@ export function readWav(b) {
   throw new Error('음성 파일을 읽지 못했습니다.');
 }
 
+export async function synth({ url, text, voice, speed, steps, signal }) {
+  const r = await fetch(`${url}/v1/tts`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice, lang: 'ko', speed, steps, response_format: 'wav' }) });
+  if (!r.ok) throw Object.assign(new Error(`음성 프로그램이 ${r.status} 오류를 냈습니다: ${(await r.text()).slice(0, 160)}`), { reply: true });
+  return Buffer.from(await r.arrayBuffer());
+}
+
 export function openVoice({ url, voice, speed, steps, signal, onAudio }) {
   let buf = '', chain = Promise.resolve();
   const make = text => { // 앞 문장이 끝난 뒤에 다음 문장을 만든다. 순서가 섞이지 않고 컴퓨터도 덜 버겁다.
     chain = chain.then(async () => {
       if (signal.aborted) return;
-      let r;
-      try {
-        r = await fetch(`${url}/v1/tts`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice, lang: 'ko', speed, steps, response_format: 'wav' }) });
-      } catch (e) { if (signal.aborted) return; throw new Error('음성 프로그램이 꺼져 있습니다. 글로만 대답합니다.'); }
-      if (!r.ok) throw new Error(`음성 프로그램이 ${r.status} 오류를 냈습니다: ${(await r.text()).slice(0, 160)}`);
-      const { rate, pcm } = readWav(Buffer.from(await r.arrayBuffer()));
+      let w;
+      try { w = await synth({ url, text, voice, speed, steps, signal }); }
+      catch (e) { if (signal.aborted) return; throw e.reply ? e : new Error('음성 프로그램이 꺼져 있습니다. 글로만 대답합니다.'); }
+      const { rate, pcm } = readWav(w);
       if (!signal.aborted) onAudio(pcm.toString('base64'), rate);
     });
     chain.catch(() => {});

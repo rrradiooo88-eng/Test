@@ -1,3 +1,6 @@
+const LINE = '#3a1f2b';
+const P = (g, d, fill, stroke, lw = 2) => { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.stroke(p); } return p; };
+const clipIn = (g, path, fn) => { g.save(); g.clip(path); fn(); g.restore(); };
 // 장소 그림. 640×400에 그린 뒤 도트로 바꾼다. 때(day/dusk/night)와 비(rain)에 따라 빛이 달라진다.
 const SKY = {
   day: ['#2f7fd6', '#7fc0ee', '#dff1f2'], dusk: ['#4a3f86', '#e2697a', '#ffc46b'],
@@ -6,7 +9,7 @@ const SKY = {
 const R = (g, x, y, w, h, f, s, lw = 2) => { if (f) { g.fillStyle = f; g.fillRect(x, y, w, h); } if (s) { g.strokeStyle = s; g.lineWidth = lw; g.strokeRect(x, y, w, h); } };
 const grad = (g, y0, y1, cs) => { const r = g.createLinearGradient(0, y0, 0, y1); cs.forEach((c, i) => r.addColorStop(i / (cs.length - 1), c)); return r; };
 const circ = (g, x, y, r, f, s, lw = 2) => { g.beginPath(); g.arc(x, y, r, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = lw; g.stroke(); } };
-const txt = (g, t, x, y, c, px = 12, al = 'center', bold) => { g.font = `${px}px ${bold ? 'Galmuri11B,' : ''}Galmuri11`; g.fillStyle = c; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+const txt = (g, t, x, y, c, px = 12, al = 'center', bold) => { g.font = `${px}px G`; g.fillStyle = c; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); };
 const glow = (g, x, y, r, c) => { g.save(); g.globalCompositeOperation = 'lighter'; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); };
 const dark = t => t === 'night' || t === 'dusk';
 
@@ -79,7 +82,7 @@ const PLACE = {
   station(g, t) {
     sky(g, t, 260); cloud(g, 520, 150, 1.15, t, 21); cloud(g, 90, 120, .7, t, 8);
     R(g, 0, 210, 640, 40, { day: '#4f8f62', dusk: '#5a3a58', night: '#101c34', dawn: '#5f7c86', rain: '#5b7268' }[t]);
-    g.save();
+    R(g, 0, 248, 640, 60, { day: '#6a9a58', dusk: '#6a4658', night: '#16203a', dawn: '#6f8a86', rain: '#66806e' }[t]); g.save();
     R(g, 0, 306, 640, 94, '#d9cdb4'); for (let y = 306, i = 0; y < 400; y += 12 + i * 4, i++) { R(g, 0, y, 640, 1.5, '#b3a488'); for (let x = -((i % 2) * 30); x < 640; x += 60 + i * 6) R(g, x, y, 1.5, 12 + i * 4, '#b3a488'); }
     R(g, 130, 170, 380, 138, '#efe3c6', LINE, 2.4); R(g, 130, 276, 380, 32, '#a4553c', LINE, 2); for (let x = 140; x < 510; x += 24) R(g, x, 276, 1.5, 32, '#7c3a2a');
     P(g, 'M108 172 L150 112 H490 L532 172Z', '#3f7a94', LINE, 2.4); for (let x = 168; x < 490; x += 18) wire(g, x, 114, 320 + (x - 320) * 1.22, 172, 'day', 0);
