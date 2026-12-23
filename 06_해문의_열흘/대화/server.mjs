@@ -7,7 +7,7 @@ import { ReplyParser } from './parser.mjs';
 import { openVoice, synth } from './voice.mjs';
 
 const E = process.env, DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2' };
 // 대답은 올라마, 목소리는 수퍼토닉. 둘 다 내 컴퓨터에서 돌아서 돈이 들지 않는다.
 const LLM_URL = (E.LLM_URL || 'http://127.0.0.1:11434/v1').replace(/\/$/, '');
 const LLM_MODEL = E.LLM_MODEL || DEFAULT_MODEL;

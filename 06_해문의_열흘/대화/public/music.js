@@ -11,7 +11,7 @@ const SONGS = {
 const MOOD = { video: 'shop', watch: 'shop', record: 'shop', snack: 'shop' };
 let song = 'town', atSea = false, atBug = false, bus, amb, tick, when8 = 0, step = 0;
 function mood(place, t) {
-  if (place) { song = t === 'night' || t === 'dawn' ? 'night' : MOOD[place] || 'town'; atSea = place === 'pier'; atBug = t === 'day' && /station|school|pier|crossing|platform/.test(place); }
+  if (place) { song = t === 'night' || t === 'dawn' || t === 'dark' || t === 'rain' ? 'night' : MOOD[place] || 'town'; atSea = place === 'pier' || place === 'hill'; atBug = t === 'day' && /station|school|pier|crossing|platform/.test(place); }
   if (!bus) return; const n = ac.currentTime;
   bus.gain.setTargetAtTime(music ? .16 : 0, n, .3); amb.sea.gain.setTargetAtTime(music && atSea ? .1 : 0, n, .6); amb.bug.gain.setTargetAtTime(music && atBug ? .012 : 0, n, .6);
 }

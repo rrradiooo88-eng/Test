@@ -69,7 +69,7 @@ const KEEP = {
   hk: '신청곡 쪽지 얘기는 있었던 일에 적혀 있을 때만 한다. 아침 일이 무엇인지는 끝까지 말하지 않는다.',
 };
 // 정해진 장면만 읽는 목소리
-export const EXTRA_VOICE = { js: { voice: 'M1', speed: 1.15 }, mom: { voice: 'F5', speed: 1.0 } };
+export const EXTRA_VOICE = { js: { voice: 'M1', speed: 1.15 }, mom: { voice: 'F5', speed: 1.0 }, yj: { voice: 'F4', speed: 1.08 }, old: { voice: 'F5', speed: 0.85 }, mc: { voice: 'M2', speed: 1.1 }, man: { voice: 'M3', speed: 1.0 } };
 
 export function systemPrompt(who, state) {
   const c = CAST[who], left = 23 - state.day;

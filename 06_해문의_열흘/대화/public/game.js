@@ -1,43 +1,74 @@
 'use strict';
 const $ = i => document.getElementById(i), nap = t => new Promise(r => setTimeout(r, t));
 const store = { get(k) { try { return JSON.parse(localStorage[k]); } catch { return null; } }, set(k, v) { try { localStorage[k] = JSON.stringify(v); } catch { } } };
-const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 44032) % 28 ? a : b); // 받침이 있으면 앞의 조사
-const KEY = 'haemun.save';
-const WHO = { mj: '미주', sh: '서희', hk: '하경' }, SPEAK = { 미주: 'mj', 서희: 'sh', 하경: 'hk', 점원: 'hk', 방송: 'hk', 종수: 'js', 어머니: 'mom' };
-const PLACES = { // 이름, 여는 시각과 닫는 시각(분), 있는 사람
-  video: { n: '새로나 비디오', who: 'mj', a: 780, b: 1260, closed: '새로나 비디오에 셔터가 내려져 있다.' },
-  watch: { n: '정시당', who: 'sh', a: 780, b: 1140, closed: '정시당에 불이 꺼져 있다. 저녁 일곱 시면 문을 닫는다.' },
-  record: { n: '소리사', who: 'hk', a: 1020, b: 1260, closed: '소리사 점원이 아직 안 나왔다. 저녁 다섯 시에 나온다고 문에 적혀 있다.' },
-  snack: { n: '영자네 분식', a: 900, b: 1260, closed: '영자네 분식은 세 시에 문을 연다.', idle: '종수가 떡볶이 국물에 튀김을 찍어 먹고 있다. 입에 가득 넣어서 말을 못 한다.' },
-  school: { n: '해문고', idle: '운동장에 아무도 없다. 매미만 운다.' },
-  pier: { n: '방파제', idle: '낚시하는 아저씨가 혼자 앉아 있다. 한 마리도 못 잡았다.' },
-  station: { n: '해문역', idle: '대합실에 아무도 없다. 역 시계는 여전히 3시 40분이다.' },
-};
+const el = (tag, t, c) => { const e = document.createElement(tag); if (t != null) e.textContent = t; if (c) e.className = c; return e; };
+const batchim = w => (w.charCodeAt(w.length - 1) - 44032) % 28 > 0, josa = (w, a, b) => w + (batchim(w) ? a : b);
 const PACK = window.PACK; // 파일 하나로 묶은 판이면 글, 그림, 목소리가 여기 들어 있다
-let LIVE = false; // 자유 대화를 쓸 수 있는지
-let S, T = {}, cast = {}, sound = true, music = true;
-const fresh = () => ({ day: 14, time: 930, v: {}, seen: {}, memo: { mj: [], sh: [], hk: [] }, log: { mj: [], sh: [], hk: [] }, day1: {} });
-const save = () => store.set(KEY, S);
+const PICS = PACK ? PACK.pics : {}; // 그림 이름 → 주소
+const KEY = 'haemun2.save', ENDS = 'haemun2.end', READ = 'haemun2.read';
+const WHO = { mj: '미주', sh: '서희', hk: '하경', js: '종수', yj: '영자' };
+const SPEAK = { 미주: 'mj', 서희: 'sh', 하경: 'hk', 점원: 'hk', 방송: 'hk', 종수: 'js', 어머니: 'mom', 영자: 'yj', 미주엄마: 'yj', 약국: 'yj', 손님: 'yj', 할머니: 'old', 사회자: 'mc', 세탁소: 'mc', 남자: 'mc', 역무원: 'man', 낚시꾼: 'man', 소사: 'man', 등대지기: 'man', 할아버지: 'man' };
+const NAMES = ['나', ...Object.keys(SPEAK)], TALKER = new RegExp(`^(${NAMES.join('|')}): (?:\\[(\\w+)\\] )?(.*)`);
+const SHOWN = { 나: '현우', 점원: '소리사 점원', 방송: '안내방송', 미주엄마: '미주 어머니', 약국: '약국 아주머니', 세탁소: '세탁소 아저씨', 소사: '소사 아저씨' };
+const PLACES = { // 이름, 지도에서의 자리(%)
+  hill: ['등대 언덕', 80, 15], school: ['해문고', 21, 15], watch: ['정시당', 22, 41], video: ['새로나 비디오', 53, 33], record: ['소리사', 79, 45],
+  snack: ['영자네 분식', 52, 55], crossing: ['건널목', 20, 66], station: ['해문역', 25, 88], pier: ['방파제', 77, 84],
+};
+const DAYS = { 14: ['!시작', '오후', '저녁', '밤'], 15: ['낮', '오후', '!노래자랑', '밤'], 16: ['낮', '오후', '저녁', '밤'], 17: ['낮', '오후', '저녁', '밤'], 18: ['낮', '오후', '!라면파티', '밤'], 19: ['낮', '오후', '저녁', '밤'], 20: ['!소문아침', '낮', '오후', '!정전', '밤'], 21: ['낮', '오후', '저녁', '밤'], 22: ['낮', '오후', '!마지막저녁', '끝'] };
+const HOUR = { 낮: '낮 한 시', 오후: '오후 세 시', 저녁: '저녁 여섯 시', 밤: '밤 아홉 시 반' }, LIGHT = { 낮: 'day', 오후: 'day', 저녁: 'dusk', 밤: 'night' };
+const LIES = ['개강할 때까지 있어.', '금방 올라가.', '아직 안 정했어.'];
+let LIVE = false, S, T = {}, sound = true, music = true, auto = false, fast = false, busy = false;
+let read = new Set(store.get(READ) || []);
+const fresh = () => ({ day: 14, step: 0, v: {}, seen: {}, topics: {}, know: {}, lies: {}, memo: { mj: [], sh: [], hk: [] }, log: { mj: [], sh: [], hk: [] }, free: '' });
+const save = () => { store.set(KEY, S); store.set(READ, [...read]); };
+const slot = () => DAYS[S.day]?.[S.step] || '끝';
 
-// ── 장면 글 읽기
+// ── 대본 읽기
 function parse(txt) {
-  let sc, pick, inPick;
+  let st, sc;
   for (const raw of txt.split('\n')) {
-    const l = raw.trim(); if (!l || (l[0] === '#')) continue;
-    if (l.startsWith('==')) { const [id, place, when] = l.slice(2).split('|').map(x => x.trim()); T[id] = sc = { id, place, when: when || '', steps: [] }; pick = null; continue; }
-    if (l[0] === '*') { const [t, fx] = l.slice(1).split('|').map(x => x.trim()); if (!pick) sc.steps.push(pick = { pick: [] }); pick.pick.push(inPick = { t, fx: fx || '', steps: [] }); continue; }
-    const to = pick && raw[0] === ' ' ? inPick.steps : (pick = null, sc.steps); let m;
-    if (l[0] === '@') to.push({ bg: l.slice(1).trim().split(' ') });
-    else if (l[0] === '!') to.push({ fx: l.slice(1).trim() });
-    else if (l[0] === '~') { const [, w, t] = /^~ (\w+) (.*)/.exec(l); to.push({ memo: w, t }); }
-    else if (l[0] === '=') to.push({ end: l.slice(1).trim() });
-    else if ((m = /^(나|미주|서희|하경|점원|방송|종수|어머니): (?:\[(\w+)\] )?(.*)/.exec(l))) to.push({ who: m[1], t: m[3] });
-    else to.push({ t: l });
+    const l = raw.trim(), ind = raw.length - raw.trimStart().length; if (!l || l[0] === '#') continue;
+    if (l.startsWith('==')) { const [id, place, when = ''] = l.slice(2).split('|').map(x => x.trim()); if (T[id]) throw Error('장면 이름이 겹친다: ' + id); T[id] = sc = { id, place, when, steps: [] }; st = [{ ind: 0, to: sc.steps }]; continue; }
+    const f = st.at(-1);
+    if (l === '}{') { f.to = f.no; f.pick = null; continue; } if (l === '}}') { st.pop(); continue; }
+    const deep = f.pick && ind > f.ind, to = deep ? f.cur : f.to;
+    if (!deep && l[0] === '*') { const [t, fx = '', when = ''] = l.slice(1).split('|').map(x => x.trim()); if (!f.pick) to.push({ pick: f.pick = [] }); f.pick.push({ t, fx, when, steps: f.cur = [] }); continue; }
+    if (!deep) f.pick = null;
+    if (l.startsWith('{{')) { const s = { when: l.slice(2).trim(), yes: [], no: [] }; to.push(s); st.push({ ind, to: s.yes, no: s.no }); continue; }
+    const r = l.slice(1).trim(); let m;
+    if (l[0] === '@') to.push({ bg: r.split(' ') });
+    else if (l[0] === '!') to.push({ fx: r });
+    else if (l[0] === '+') to.push({ topic: r });
+    else if (l[0] === '&') to.push({ know: r.split(' ') });
+    else if (l[0] === '?') to.push({ ask: r });
+    else if (l[0] === '%') to.push({ game: r.split(' ') });
+    else if (l[0] === '>') to.push({ go: r });
+    else if (l[0] === '=') to.push({ end: r });
+    else if (l[0] === '~') { const i = r.indexOf(' '); to.push({ memo: r.slice(0, i), t: r.slice(i + 1) }); }
+    else { const [a, b] = l.split(' // '); m = TALKER.exec(a); to.push(m ? { who: m[1], ex: m[2], t: m[3], b } : { t: a }); }
   }
+  for (const s of Object.values(T)) walk(s.steps, x => { if (x.go && !T[x.go]) throw Error(`${s.id}: ${x.go} 장면이 없다`); });
 }
-const val = k => k === 'day' ? S.day : k.startsWith('s.') ? S.seen[k.slice(2)] || 0 : S.v[k] || 0;
-const ok = c => !c || c.split(' ').every(w => { const m = /^(!?)([^<>=]+)(?:(>=|<)(\d+))?$/.exec(w), x = val(m[2]); return m[3] ? (m[3] === '<' ? x < +m[4] : x >= +m[4]) : m[1] ? !x : !!x; });
-const fx = s => s.split(' ').filter(Boolean).forEach(w => { const m = /^([\w.]+)([=+-])(\d+)$/.exec(w); S.v[m[1]] = m[2] === '=' ? +m[3] : (S.v[m[1]] || 0) + (m[2] === '+' ? 1 : -1) * m[3]; });
+function walk(steps, fn) { for (const s of steps) { fn(s); s.pick?.forEach(p => walk(p.steps, fn)); if (s.yes) { walk(s.yes, fn); walk(s.no, fn); } } }
+
+// ── 값과 조건
+const GIRLS = ['mj', 'sh', 'hk'];
+function home(who, sl = slot()) { // 그 시간에 있는 곳
+  if (who === 'yj') return 'snack';
+  if (who === 'js') return sl === '저녁' && S.seen.종수1 ? 'school' : 'snack';
+  if (who === 'mj') return sl === '낮' && S.seen.미주1 ? 'pier' : 'video';
+  if (who === 'sh') return !S.seen.서희1 ? 'watch' : { 낮: 'crossing', 저녁: 'station' }[sl] || 'watch';
+  return sl === '저녁' || (S.day >= 21 && sl === '오후') ? 'record' : sl === '오후' && S.seen.하경1 ? 'hill' : '';
+}
+function val(k) {
+  if (k === 'day') return S.day; if (HOUR[k]) return +(slot() === k); if (k === '낮오후') return +(slot() !== '저녁');
+  if (k === 'tolds') return GIRLS.filter(w => S.v[w + '.told']).length; if (k === 'told1') return GIRLS.filter(w => S.v[w + '.told'] === 1).length;
+  if (k === 'dates') return GIRLS.filter(w => S.v[w + '.date']).length; if (k === 'diff') return +(new Set(GIRLS.filter(w => !S.v[w + '.told'] && S.v['lie.' + w]).map(w => S.v['lie.' + w])).size > 1);
+  const [a, b] = k.split('.'); if (a === 's') return S.seen[b] || 0; if (a === 'topic') return S.topics[b] || 0; if (b === 'here') return +(home(a) === S.at);
+  return S.v[k] || 0;
+}
+const ok = c => !c || c.split(' ').every(w => { const m = /^(!?)([^<>=]+)(?:(>=|<|=)(\d+))?$/.exec(w), x = val(m[2]); return m[3] ? (m[3] === '<' ? x < +m[4] : m[3] === '=' ? x === +m[4] : x >= +m[4]) : m[1] ? !x : !!x; });
+const fx = s => s.split(' ').filter(Boolean).forEach(w => { const m = /^([\w.]+)([=+|-])(\d+)$/.exec(w); if (!m) throw Error('값 바꾸기를 못 읽었다: ' + w); const o = S.v[m[1]] || 0; S.v[m[1]] = m[2] === '=' ? +m[3] : m[2] === '|' ? o || +m[3] : o + (m[2] === '+' ? 1 : -1) * m[3]; });
 
 // ── 소리
 let ac, vol, nodes = [], at = 0;
@@ -45,153 +76,206 @@ function audio() { if (!ac) { ac = new AudioContext(); vol = ac.createGain(); vo
 function hush() { nodes.forEach(n => { try { n.stop(); } catch { } }); nodes = []; at = 0; }
 function playBuf(b) { const q = ac.createBufferSource(); q.buffer = b; q.connect(vol); at = Math.max(at, ac.currentTime + .03); q.start(at); at += b.duration; nodes.push(q); q.onended = () => nodes = nodes.filter(x => x !== q); }
 function pcm(b64, rate) { if (!sound || !ac) return; const s = atob(b64), n = s.length >> 1; if (!n) return; const b = ac.createBuffer(1, n, rate), d = b.getChannelData(0); for (let i = 0; i < n; i++) { const v = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; d[i] = (v > 32767 ? v - 65536 : v) / 32768; } playBuf(b); }
-const voiced = new Map();
-const spoken = t => t.replace(/\([^)]*\)/g, '').replace(/^\.\.\./, '').trim();
-function voice(line) { // 다음 대사를 미리 만들어 두면 넘기자마자 소리가 난다
-  const who = SPEAK[line?.who], text = who && spoken(line.t); if (!ac || !text || !sound || !/[가-힣]/.test(text)) return null;
-  const k = who + text; if (!voiced.has(k)) voiced.set(k, (PACK ? Promise.resolve(PACK.voice[k] ? Uint8Array.from(atob(PACK.voice[k]), c => c.charCodeAt(0)).buffer : null) : post('api/say', { who, text }).then(r => r.ok ? r.arrayBuffer() : null)).then(b => b && ac.decodeAudioData(b)).catch(() => null)); return voiced.get(k);
-}
+const voiced = new Map(), spoken = t => t.replace(/\([^)]*\)/g, '').replace(/^\.\.\./, '').trim();
 const post = (u, b, signal) => fetch(u, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+function voice(line) { // 다음 대사를 미리 만들어 두면 넘기자마자 소리가 난다
+  const who = SPEAK[line?.who], text = who && spoken(line.t); if (!ac || !text || !sound || fast || !/[가-힣]/.test(text)) return null;
+  const k = who + text; if (!voiced.has(k)) { if (voiced.size > 40) voiced.delete(voiced.keys().next().value); voiced.set(k, (PACK ? Promise.resolve(PACK.voice[k] ? Uint8Array.from(atob(PACK.voice[k]), c => c.charCodeAt(0)).buffer : null) : post('api/say', { who, text }).then(r => r.ok ? r.arrayBuffer() : null)).then(b => b && ac.decodeAudioData(b)).catch(() => null)); } return voiced.get(k);
+}
 
 // ── 화면
-const FACE = { video: 'mj', watch: 'sh', record: 'hk' };
-let shown;
-function show(place, t, flags = []) {
-  mood(place, t); const key = [place, t, flags].join(); if (key === shown) return; shown = key;
-  $('pic').querySelector('canvas')?.remove(); $('pic').style.backgroundImage = FACE[place] ? `url(${PACK ? PACK.img[FACE[place]] : FACE[place] + '.webp'})` : '';
-  if (FACE[place]) return;
-  PLACE.train = flags.includes('train'); PLACE.fixed = flags.includes('fixed');
-  const src = place_(place, t), c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); $('pic').prepend(c);
+let bg = { p: 'station', t: 'day', f: [] }, shown;
+function show(p, t, f = [], ex) {
+  bg = { p, t, f }; mood(p, t); paint(ex);
 }
-const place_ = (p, t) => place(p, t), light = () => S.time >= 1185 ? 'night' : S.time >= 1110 ? 'dusk' : 'day';
-const clock = () => `${S.time < 720 ? '아침' : S.time >= 1140 ? '저녁' : '오후'} ${(Math.floor(S.time / 60) + 11) % 12 + 1}시${S.time % 60 ? ` ${S.time % 60}분` : ''}`;
-function head(where = '') { $('when').textContent = `8월 ${S.day}일 ${'일월화수목금토'[(S.day - 14) % 7]}요일 ${clock()}`; $('where').textContent = where; }
-function text(who, t) { $('nm').textContent = who === '나' ? '현우' : who === '점원' ? '소리사 점원' : who === '방송' ? '안내방송' : who || ''; $('say').className = who ? '' : 'n'; $('say').textContent = t; }
-function menu(items, col) { // [글, 값] 가운데 하나를 고르게 한다
-  $('act').className = col ? 'col' : ''; return new Promise(r => $('act').replaceChildren(...items.map(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = e => { e.stopPropagation(); $('act').replaceChildren(); audio(); r(v); }; return b; })));
+function paint(ex) {
+  const { p, t, f } = bg, name = [ex && `${p}_${t}_${ex}`, ex && `${p}_${ex}`, ...f.map(x => `${p}_${x}`), `${p}_${t}`, p].find(n => n && PICS[n]), key = name || [p, t, f].join();
+  if (key === shown) return; shown = key; $('pic').querySelector('canvas')?.remove(); $('pic').style.backgroundImage = name ? `url("${PICS[name]}")` : 'none';
+  if (name) return;
+  PLACE.train = f.includes('train'); PLACE.fixed = f.includes('fixed');
+  const src = place(PLACE[p] ? p : 'crossing', t === 'dark' ? 'night' : t), c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); $('pic').prepend(c);
 }
-const say = l => ({ ...l, t: l.t.replaceAll('{내일}', S.day === 22 ? '오늘' : '내일') });
+function head(where = '') { const w = S.day > 22 ? '아침 여섯 시 반' : HOUR[slot()] || '저녁 일곱 시'; $('when').textContent = `8월 ${S.day}일 ${'일월화수목금토'[(S.day - 14) % 7]}요일 ${w}`; $('where').textContent = where; }
+function text(who, t) { $('nm').textContent = SHOWN[who] || who || ''; $('say').className = who ? '' : 'n'; $('say').textContent = t; }
+function menu(items, col) { // [글, 값, 작은 글] 가운데 하나를 고르게 한다
+  $('act').className = col ? 'col' : ''; return new Promise(r => $('act').replaceChildren(...items.map(([t, v, sub]) => { const b = el('button', t); if (sub) b.append(el('small', sub)); b.onclick = e => { e.stopPropagation(); $('act').replaceChildren(); audio(); r(v); }; return b; })));
+}
+function say(l) {
+  const named = S.v['hk.name']; let { who, t } = l; if (l.b && named) t = l.b;
+  if (!who && named) t = t.replaceAll('소리사 점원', '하경').replaceAll('점원', '하경');
+  return { ...l, t: t.replaceAll('{내일}', S.day === 22 ? '오늘' : '내일') };
+}
+const hash = s => { let h = 7; for (const c of s) h = h * 31 + c.charCodeAt() | 0; return h; };
 let skip = null;
 const next = () => new Promise(r => { skip = r; });
 $('box').onclick = $('pic').onclick = () => skip?.();
 addEventListener('keydown', e => { if (skip && !e.repeat && (e.key === 'Enter' || e.key === ' ') && !/INPUT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); skip(); } });
 async function line(l, ahead) {
-  l = say(l); ahead = ahead && say(ahead);
-  hush(); const v = voice(l); voice(ahead); let live = true, full = false;
-  v?.then(b => { if (b && live && sound) playBuf(b); });
-  const wait = next().then(() => { full = true; }); text(l.who, ''); // 글자를 한 자씩 찍고, 누르면 끝까지 보인다
+  l = say(l); ahead = ahead && say(ahead); if (l.who) { const own = { video: '미주', watch: '서희', record: '하경' }[bg.p]; if (l.ex || l.who === own || (l.who === '점원' && own === '하경')) paint(l.ex); }
+  const h = hash((l.who || '') + l.t), old = read.has(h); read.add(h); hush();
+  if (fast && old) { text(l.who, l.t); await nap(12); return; } if (fast) setFast(false);
+  const v = voice(l); voice(ahead); let live = true, full = false, len = 0;
+  const heard = v?.then(b => { if (b) len = b.duration; if (b && live && sound) playBuf(b); });
+  let wait = next().then(() => { full = true; }); text(l.who, '');
   for (let i = 1; i <= l.t.length && !full; i++) { text(l.who, l.t.slice(0, i)); await nap(22); }
-  text(l.who, l.t + ' ▼'); if (full) await next(); else await wait;
+  text(l.who, l.t + ' ▼'); if (full) wait = next(); window.lines = (window.lines || 0) + 1;
+  if (auto) { await heard; const t = Math.max(700 + l.t.length * 55, len * 1000 - l.t.length * 22 + 450); await Promise.race([wait, nap(t).then(() => auto ? 0 : wait)]); } else await wait;
   live = false; skip = null;
 }
+function setFast(v) { fast = v; $('fst').ariaPressed = v; if (v) skip?.(); }
+
+// ── 장면 돌리기. 'stop'이 돌아오면 그 장면의 나머지 대사는 건너뛴다
 async function run(steps) {
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
-    if (s.bg) { if (s.bg[1] === 'dawn') { S.day = 23; S.time = 390; head('해문역'); } show(s.bg[0], s.bg[1], s.bg.slice(2)); }
+    if (s.bg) { if (s.bg[1] === 'dawn' && S.day === 22) S.day = 23; if (S.day === 23) head('해문역'); show(s.bg[0], s.bg[1], s.bg.slice(2)); }
     else if (s.fx) fx(s.fx);
+    else if (s.topic) addTopic(s.topic);
+    else if (s.know) know(...s.know);
     else if (s.memo) S.memo[s.memo].push(s.t);
-    else if (s.end) await ending(s.end);
-    else if (s.pick) { const c = await menu(s.pick.map(p => [p.t, p]), true); fx(c.fx); await line({ who: '나', t: c.t }, c.steps[0]); await run(c.steps); }
+    else if (s.when !== undefined) { if (await run(ok(s.when) ? s.yes : s.no) === 'stop') return 'stop'; }
+    else if (s.go) { await scene(s.go); }
+    else if (s.game) S.v['g.' + s.game[0]] = await GAME[s.game[0]](+s.game[1]);
+    else if (s.ask) { if (await asked(s.ask) === 'stop') { for (const x of steps.slice(i + 1)) if (x.memo) S.memo[x.memo].push(x.t); else if (x.topic) addTopic(x.topic); return 'stop'; } }
+    else if (s.end) { await ending(s.end); return 'stop'; }
+    else if (s.pick) { hush(); const c = await menu(s.pick.filter(p => ok(p.when)).map(p => [p.t, p]), true); fx(c.fx); if (await run(c.steps) === 'stop') return 'stop'; }
     else await line(s, steps.slice(i + 1).find(x => x.t && !x.memo));
   }
 }
-async function scene(id) { await run(T[id].steps); hush(); S.seen[id] = 1; }
+async function scene(id) { const r = await run(T[id].steps); hush(); S.seen[id] = 1; return r; }
+const label = t => t.replaceAll('_', ' ');
+function note(t) { const n = el('div', t); $('toast').append(n); setTimeout(() => n.remove(), 3800); }
+function addTopic(t) { if (S.topics[t]) return; S.topics[t] = 1; note(`이야깃거리: ${label(t)}`); }
+function know(who, sl, p) { const k = who + sl; if (S.know[k]) return; S.know[k] = p; note(`수첩: ${WHO[who]}, ${sl}에는 ${PLACES[p][0]}`); }
+async function asked(who) {
+  hush(); const c = await menu([...LIES.map((t, i) => [t, i + 1]), ['사실대로 말한다', 0]], true);
+  if (c) { const o = S.v['lie.' + who]; if (o && o !== c) S.v['slip.' + who] = 1; S.v['lie.' + who] = c; const formal = who === 'hk' && !S.v['hk.name']; await line({ who: '나', t: formal ? ['개강할 때까지 있어요.', '금방 올라가요.', '아직 안 정했어요.'][c - 1] : LIES[c - 1] }); return; }
+  await scene(confess(who)); return 'stop';
+}
+const confess = who => who === 'hk' && !S.v['hk.name'] ? '하경모름' : WHO[who] + '고백';
 
-// ── 써 둔 수다: 한 사람과 하루에 하나씩
-const nextChat = p => S.day1['수다' + p + S.day] ? null : Object.values(T).find(s => s.place === p && s.when.startsWith('수다') && !S.seen[s.id] && ok(s.when.slice(3)));
-async function chat(p) { const c = nextChat(p); if (!c) return false; S.day1['수다' + p + S.day] = 1; await scene(c.id); return true; }
-
-// ── 자유 대화
-const ARMY = /군대|입대|입영|영장|논산|훈련소/;
-async function talk(who) {
-  const L = S.log[who], name = () => who === 'hk' && !S.v['hk.name'] ? '점원' : WHO[who];
-  const st = () => ({ who, day: S.day, told: !!S.v[who + '.told'], named: !!S.v['hk.name'], memo: S.memo[who].slice(-10), history: L.slice(-16) });
-  if (LIVE) post('api/warm', st()).catch(() => { });
-  text('', josa(name(), '이 ', '가 ') + { mj: '반납된 테이프를 정리하고 있다.', sh: '돋보기를 끼고 시계를 들여다본다.', hk: '테이프를 가나다순으로 꽂고 있다.' }[who]);
-  let ctl, note = '';
+// ── 한 곳에 들르기
+const list = Object.values.bind(null, T);
+const special = /^(부름|수다|헛걸음|또만남|이야기)/;
+function mains(p) {
+  const c = list().filter(s => s.place === p && !special.test(s.when) && !S.seen[s.id] && ok(s.when)), rank = s => /소문$/.test(s.id) ? 0 : /되묻기$/.test(s.id) ? 1 : /톱니$|쪽지$/.test(s.id) ? 2 : /[^수다]5$/.test(s.id) ? 3 : 4;
+  return c.sort((a, b) => rank(a) - rank(b));
+}
+const met = who => S.seen[WHO[who] + '1'];
+async function visit(p) {
+  S.at = p; head(PLACES[p][0]); show(p, LIGHT[slot()]);
+  const here = Object.keys(WHO).filter(w => home(w) === p); let m = mains(p), n = 0;
+  while (m[0]) { const id = m[0].id; await scene(id); n++; m = mains(p); if (!/되묻기$/.test(id)) break; }
+  if (!n && here.some(w => w !== 'yj' && met(w))) { if (T['또' + p] && !S.seen['또' + p]) { await scene('또' + p); n++; } }
+  else if (!n && T['빈' + p]) { await scene('빈' + p); if (!here.length && S.free !== S.day + slot()) { S.free = S.day + slot(); await line({ t: '아직 시간이 있다. 다른 데도 들를 수 있다.' }); return false; } }
+  if (here.length) await hub(p, here);
+  return true;
+}
+async function hub(p, here) {
+  const who = here.find(w => GIRLS.includes(w)); let left = 2, chatted = false;
+  const nm = () => who === 'hk' && !S.v['hk.name'] ? '점원' : WHO[who];
   for (; ;) {
-    head(PLACES[S.at].n); save();
-    if (S.time >= PLACES[S.at].b) { await line({ t: '가게 문 닫을 시간이 됐다. 현우가 밖으로 나온다.' }); return; }
-    const go = await new Promise(r => {
-      const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.maxLength = 200; i.placeholder = '하고 싶은 말을 쓴다'; i.setAttribute('aria-label', '할 말'); i.autocomplete = 'off'; b.textContent = '말한다'; f.append(i, b);
-      f.onsubmit = e => { e.preventDefault(); const t = i.value.trim(); if (t) { audio(); r({ t }); } };
-      const xs = LIVE ? [f] : []; const btn = (t, v) => { const x = document.createElement('button'); x.textContent = t; x.onclick = () => { audio(); r(v); }; xs.push(x); };
-      if (nextChat(S.at)) btn('말을 건다', { chat: 1 });
-      if (!S.v[who + '.told']) btn('군대 간다고 말한다', { sc: 1 });
-      if (who === 'hk' && !S.v['hk.name'] && S.seen['학교1']) btn('이름을 맞힌다', { nm: 1 });
-      btn('나간다', { out: 1 });
-      const n = document.createElement('div'); n.id = 'info'; n.textContent = note; xs.push(n); $('act').className = ''; $('act').replaceChildren(...xs); if (LIVE && matchMedia('(hover:hover)').matches) i.focus();
+    head(PLACES[p][0]); const items = [];
+    if (who && met(who) && !S.v[who + '.told'] && !S.seen[confess(who)]) items.push(['군대 간다고 말한다', { sc: 1 }]);
+    if (who === 'hk' && !S.v['hk.name'] && S.topics.명단 && left) items.push(['이름을 맞힌다', { nm: 1 }]);
+    const chat = who && !chatted && list().find(s => s.place === p && s.when.startsWith('수다') && !S.seen[s.id] && ok(s.when.slice(3)));
+    if (left) {
+      if (chat) items.push([`${josa(nm(), '과', '와')} 수다를 떤다`, { chat }]);
+      for (const w of here) for (const t of Object.keys(S.topics)) { const s = T[`말 ${WHO[w]} ${t}`]; if (s && !S.seen[s.id] && (w === 'yj' || met(w))) items.push([label(t), { s }, `${w === 'hk' ? nm() : WHO[w]}에게 묻는다`]); }
+      if (LIVE && who && met(who)) items.push(['하고 싶은 말을 쓴다', { free: 1 }]);
+    }
+    if (!items.length) { hush(); return; }
+    text('', left === 2 ? '무슨 이야기를 할까?' : left ? '이야기를 하나 더 할 수 있다.' : '이제 가야 할 시간이다.');
+    items.push(['나온다', { out: 1 }]); show(p, LIGHT[slot()]);
+    const g = await menu(items); if (g.out) { hush(); return; }
+    if (g.chat) { await scene(g.chat.id); fx(who + '.love+1'); chatted = true; left--; }
+    else if (g.s) { await scene(g.s.id); left--; }
+    else if (g.free) { await talk(who); left--; }
+    else {
+      if (g.sc) await scene(confess(who));
+      else { const c = await menu([['김수연', 0], ['오하경', 1], ['정미영', 0], ['다음에 맞힌다', 2]]); if (c === 2) continue; if (c) await scene('하경이름'); else { left--; await line({ who: '점원', t: ['땡. 천오백 원입니다.', '땡. 하나 더 사셔야겠네요.'][S.v.wrong ? 1 : 0] }); S.v.wrong = 1; } }
+      const m = mains(p).find(s => /[^수다]5$|소문$|쪽지$/.test(s.id)); if (m && (g.sc || S.v['hk.name'])) await scene(m.id);
+    }
+  }
+}
+
+// ── 자유 대화. 내 컴퓨터에서 대화 프로그램을 켠 판에서만 나온다
+async function talk(who) {
+  const L = S.log[who], nm = who === 'hk' && !S.v['hk.name'] ? '점원' : WHO[who], st = { who, day: S.day, told: !!S.v[who + '.told'], named: !!S.v['hk.name'], memo: S.memo[who].slice(-10) };
+  let ctl;
+  for (let i = 0; i < 12; i++) {
+    const t = await new Promise(r => {
+      const f = el('form'), x = el('input'), b = el('button', '말한다'), out = el('button', '그만 이야기한다'); out.type = 'button'; x.maxLength = 200; x.placeholder = '하고 싶은 말을 쓴다'; x.setAttribute('aria-label', '할 말'); x.autocomplete = 'off'; f.append(x, b);
+      f.onsubmit = e => { e.preventDefault(); if (x.value.trim()) { audio(); r(x.value.trim()); } }; out.onclick = () => r(''); $('act').className = ''; $('act').replaceChildren(f, out); if (matchMedia('(hover:hover)').matches) x.focus();
     });
-    ctl?.abort(); hush(); note = '';
-    if (go.out) { $('act').replaceChildren(); return; }
-    if (go.chat) {
-      $('act').replaceChildren(); const c = nextChat(S.at); await chat(S.at); fx(who + '.love+1'); S.time += 20;
-      for (const x of c.steps) if (x.who) { const role = x.who === '나' ? 'user' : 'assistant', z = L.at(-1); if (z?.role === role) z.content += ' ' + x.t; else L.push({ role, content: x.t }); }
-      continue;
-    }
-    const t = go.t || '', nm = go.nm || (who === 'hk' && !S.v['hk.name'] && /하경/.test(t)), sc = go.sc || (!S.v[who + '.told'] && ARMY.test(t));
-    if (nm || sc) { // 중요한 말은 자유 대화로 흘려보내지 않고 정해진 장면으로 넘긴다
-      $('act').replaceChildren(); const id = nm ? '하경이름' : who === 'hk' && !S.v['hk.name'] ? '하경모름' : WHO[who] + '고백'; await scene(id); S.time += 30;
-      L.push({ role: 'user', content: t || (nm ? '오하경.' : '나 군대 가.') }, { role: 'assistant', content: T[id].steps.filter(x => x.who && x.who !== '나').at(-1).t }); continue;
-    }
-    ctl = new AbortController(); $('act').replaceChildren(); text('나', t); let got = '', warm = 0, err = '';
-    const back = document.createElement('div'); back.id = 'info'; back.textContent = '현우: ' + t; $('act').append(back);
+    ctl?.abort(); hush(); $('act').replaceChildren(); if (!t) return;
+    ctl = new AbortController(); text('나', t); let got = '', err = '';
     try {
-      const r = await post('api/chat', { ...st(), text: t, voice: sound }, ctl.signal); if (!r.ok) throw Error('대화 서버가 대답하지 않습니다.');
+      const r = await post('api/chat', { ...st, history: L.slice(-16), text: t, voice: sound }, ctl.signal); if (!r.ok) throw Error('대화 프로그램이 대답하지 않습니다.');
       const rd = r.body.getReader(), dec = new TextDecoder; let buf = '', fin = false;
-      const eat = async stop => { for (; ;) { const { value, done } = await rd.read(); if (done) return; buf += dec.decode(value, { stream: true }); const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) { const m = JSON.parse(l); if (m.t === 'text') { got += m.v; text(name(), got.trimStart()); $('box').scrollTop = 1e6; } else if (m.t === 'expr') warm = /smile|laugh|blush/.test(m.v); else if (m.t === 'audio') pcm(m.v, m.rate); else if (m.t === 'err') err = m.v; else if (m.t === 'textend') fin = true; } if (fin && stop) return; } };
-      await eat(true); if (got.trim()) eat(false).catch(() => { }); // 글이 끝나면 소리가 나오는 동안에도 다음 말을 쓸 수 있다
-    } catch (e) { err = e.message === 'Failed to fetch' ? '대화 서버가 꺼져 있습니다. 실행 창을 확인해 주세요.' : e.message; }
-    note = err;
-    if (got.trim()) { L.push({ role: 'user', content: t }, { role: 'assistant', content: got.trim() }); if (L.length > 60) L.splice(0, 20); S.time += 5; if (warm && (S.day1[who + S.day] || 0) < 1) { S.day1[who + S.day] = 1; fx(who + '.love+1'); } }
-    else text('', josa(name(), '이 ', '가 ') + '못 들은 것 같다.');
+      const eat = async stop => { for (; ;) { const { value, done } = await rd.read(); if (done) return; buf += dec.decode(value, { stream: true }); const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) { const m = JSON.parse(l); if (m.t === 'text') { got += m.v; text(nm, got.trimStart()); } else if (m.t === 'expr') paint(m.v); else if (m.t === 'audio') pcm(m.v, m.rate); else if (m.t === 'err') err = m.v; else if (m.t === 'textend') fin = true; } if (fin && stop) return; } };
+      await eat(true); if (got.trim()) eat(false).catch(() => { });
+    } catch (e) { err = e.message === 'Failed to fetch' ? '대화 프로그램이 꺼져 있습니다. 실행 창을 확인해 주세요.' : e.message; }
+    if (err) note(err); if (got.trim()) { L.push({ role: 'user', content: t }, { role: 'assistant', content: got.trim() }); if (L.length > 60) L.splice(0, 20); } else text('', '못 들은 것 같다.');
   }
 }
 
 // ── 하루
-async function visit(p) {
-  const P = PLACES[p]; S.at = p; S.time += 15; head(P.n); show(p, light());
-  if (P.a && (S.time < P.a || S.time >= P.b)) { show('crossing', light()); await line({ t: P.closed }); return; }
-  // 소문과 약속이 먼저고, 나머지 장면은 한 곳에서 하루에 하나씩만 나온다
-  const can = Object.values(T).filter(s => s.place === p && !/^(부름|수다)/.test(s.when) && !S.seen[s.id] && ok(s.when));
-  const id = (can.find(s => /소문$/.test(s.id)) || can.find(s => /약속$/.test(s.id)) || (S.day < 21 && S.day1[p + S.day] ? null : can[0]))?.id;
-  if (id) { await scene(id); S.day1[p + S.day] = 1; S.time += 30; save(); head(P.n); }
-  else if (p === 'snack' && (await chat(p))) S.time += 20;
-  else if (P.idle) await line({ t: P.idle });
-  if (P.who) await talk(P.who);
-}
-async function night() {
-  hush(); S.time = 1290; head('집'); S.at = ''; await scene('밤' + S.day); S.day++; S.time = 780; save();
+async function pickPlace() {
+  show('map', LIGHT[slot()]); head(); text('', S.day === 22 ? '내일 아침에 기차를 탄다. 어디로 갈까?' : '어디로 갈까?'); $('act').replaceChildren(); const m = $('map'); m.hidden = false;
+  return new Promise(r => m.replaceChildren(...Object.entries(PLACES).map(([k, [n, x, y]]) => {
+    const b = el('button', n), who = Object.keys(WHO).filter(w => S.know[w + slot()] && home(w) === k).map(w => w === 'hk' && !S.v['hk.name'] ? '점원' : WHO[w]);
+    if (who.length) b.append(el('small', who.join(', '))); b.style.cssText = `left:${x}%;top:${y}%`; b.onclick = e => { e.stopPropagation(); audio(); m.hidden = true; r(k); }; return b;
+  })));
 }
 async function play() {
-  $('card').hidden = true;
-  if (!S.seen['시작']) { head('해문역'); await scene('시작'); save(); }
+  $('card').hidden = true; $('book').hidden = false; busy = true;
   for (; ;) {
-    if (S.day === 22 && S.time >= 1125) return last();
-    if (S.time >= 1260) { await night(); continue; }
-    S.at = ''; head(); shown = ''; show(S.day === 22 ? 'crossing' : 'station', light()); save();
-    text('', S.day === 22 ? '내일 아침에 기차를 탄다. 저녁 일곱 시까지 시간이 남았다.' : '어디로 갈까?');
-    const go = await menu([...Object.entries(PLACES).map(([k, p]) => [p.n, k]), ...(S.time < 1020 ? [['다섯 시까지 돌아다닌다', 'pass']] : []), S.day === 22 ? ['일곱 시까지 기다린다', 'wait'] : ['집에 간다', 'home']]);
-    if (go === 'home') await night(); else if (go === 'pass') S.time = 1020; else if (go === 'wait') S.time = 1125; else await visit(go);
+    const s = slot(); S.at = ''; save(); setBook();
+    if (s === '끝') { await last(); return; }
+    if (s[0] === '!') { head(); await scene(s.slice(1)); }
+    else if (s === '밤') { head('집'); await scene('밤' + S.day); S.day++; S.step = 0; continue; }
+    else while (!await visit(await pickPlace()));
+    S.step++;
   }
 }
 async function last() {
-  S.time = 1140; head(); shown = ''; show('crossing', 'dusk');
   const c = [['mj', '방파제로 간다', '끝미주'], ['sh', '해문역으로 간다', '끝서희'], ['hk', '소리사로 간다', '끝하경']].filter(x => S.v[x[0] + '.date']);
-  const names = c.map(x => WHO[x[0]]);
-  await line({ t: !c.length ? '저녁 일곱 시. 아무 약속도 없다.' : c.length === 1 ? `저녁 일곱 시. ${josa(names[0], '과', '와')} 약속한 시간이다.` : `저녁 일곱 시. ${names.join('도 ')}도 지금 현우를 기다린다. 갈 수 있는 곳은 한 군데다.` });
-  save(); await scene(await menu([...c.map(x => [x[1], x[2]]), ['집에서 짐을 싼다', '끝혼자']], true));
+  text('', '어디로 갈까?'); const id = await menu([...c.map(x => [x[1], x[2], WHO[x[0]]]), ['집에서 짐을 싼다', '끝혼자']], true); await scene(id);
 }
+
+// ── 수첩
+function setBook() {
+  const b = $('notes'), rows = []; const h = t => rows.push(el('h2', t)), p = t => rows.push(el('p', t));
+  h('언제 올라가냐고 물었을 때 한 말'); let any = 0;
+  for (const w of GIRLS) { const n = w === 'hk' && !S.v['hk.name'] ? '소리사 점원' : WHO[w]; if (S.v[w + '.told']) p(`${n}: ${S.v[w + '.told'] === 2 ? '남한테 듣고 알게 됐다' : '군대 간다고 말했다'}`); else if (S.v['lie.' + w]) p(`${n}: ${LIES[S.v['lie.' + w] - 1]}`); else continue; any = 1; } if (!any) p('아직 없다.');
+  h('어디 가면 만날까'); const k = Object.keys(WHO).map(w => [w, ['낮', '오후', '저녁'].filter(s => S.know[w + s]).map(s => `${s} ${PLACES[home(w, s)]?.[0] || '안 보인다'}`)]).filter(x => x[1].length); k.forEach(([w, x]) => p(`${w === 'hk' && !S.v['hk.name'] ? '점원' : WHO[w]}: ${x.join(', ')}`));
+  h('이야깃거리'); p(Object.keys(S.topics).map(label).join(', ') || '아직 없다.');
+  if (S.day >= 18 && S.v['sh.told'] !== undefined && S.topics.톱니 && !S.topics.톱니바퀴) p('역 시계와 똑같은 시계가 하나 더 있다고 했다. 동네 사람한테 물어보자.');
+  const d = GIRLS.filter(w => S.v[w + '.date']); if (d.length) { h('22일 저녁 일곱 시'); d.forEach(w => p(`${WHO[w]}: ${{ mj: '방파제', sh: '해문역', hk: '소리사' }[w]}`)); }
+  h('기차'); p('23일 화요일 아침 여섯 시 사십 분'); b.replaceChildren(...rows);
+}
+$('book').onclick = e => { e.stopPropagation(); setBook(); const n = $('notes'); n.hidden = !n.hidden; $('book').ariaPressed = !n.hidden; };
+$('notes').onclick = e => { e.stopPropagation(); $('book').click(); };
+
+// ── 결말과 첫 화면
+const ALL = [['반납일 1996년 10월 22일', '22일 저녁, 방파제'], ['여섯 시 사십 분까지 십이 분', '22일 저녁, 해문역'], ['뒷문 옆자리 손님', '22일 저녁, 소리사'], ['논산까지 둘이서', '22일 저녁, 아무 데도 가지 않는다']];
 async function ending(t) {
-  hush(); const got = store.get('haemun.end') || []; if (!got.includes(t)) got.push(t); store.set('haemun.end', got); store.set(KEY, null);
-  text('', ''); await title(t, `본 결말 ${got.length} / 4`);
+  hush(); const got = store.get(ENDS) || [], first = !got.includes(t); if (first) got.push(t); store.set(ENDS, got); const s = S; save(); store.set(KEY, null);
+  text('', ''); const count = n => { const a = list().filter(x => (x.id.startsWith(n) || x.id === '정전' + n || x.id.startsWith(`말 ${n}`)) && !/소문|고백|모름|되묻기/.test(x.id)); return `${n} 이야기 ${a.filter(x => s.seen[x.id]).length} / ${a.length}`; };
+  await title(t, [`본 결말 ${got.length} / 4`, [count('미주'), count('서희'), count('하경'), count('종수')].join(', ')]);
 }
-async function title(h = '해문의 열흘', p = '1994년 8월, 입대까지 열흘') {
-  const c = $('card'); c.hidden = false; const h1 = document.createElement('h1'), q = document.createElement('p'); h1.textContent = h; q.textContent = p; c.replaceChildren(h1, q);
-  const old = store.get(KEY), v = await menu([...(old ? [['이어서 한다', 1]] : []), ['처음부터 한다', 0]]); S = v ? old : fresh(); await play();
+async function title(h = '해문의 열흘', ps = ['1994년 8월, 입대까지 아홉 밤']) {
+  busy = false; setFast(false); $('book').hidden = true; $('notes').hidden = true; $('map').hidden = true; const c = $('card'), got = store.get(ENDS) || []; c.hidden = false; const kids = [el('h1', h), ...ps.map(p => el('p', p))];
+  if (got.length) kids.push(el('div', '')), ALL.forEach(([t, hint]) => kids.push(el('p', got.includes(t) ? t : `아직 못 본 결말: ${hint}`, got.includes(t) ? 'got' : '')));
+  c.replaceChildren(...kids); const old = store.get(KEY), v = await menu([...(old ? [['이어서 한다', 1]] : []), ['처음부터 한다', 0]]); S = v ? old : fresh(); await play();
 }
-$('snd').onclick = e => { e.stopPropagation(); sound = !sound; $('snd').ariaPressed = sound; if (!sound) hush(); };
+const toggle = (id, fn) => { $(id).onclick = e => { e.stopPropagation(); audio(); $(id).ariaPressed = fn(); }; };
+toggle('snd', () => { sound = !sound; if (!sound) hush(); return sound; });
+toggle('mus', () => { music = !music; mood(); return music; });
+toggle('aut', () => { auto = !auto; if (auto) skip?.(); return auto; });
+$('fst').onclick = e => { e.stopPropagation(); setFast(!fast); };
 S = fresh();
-$('mus').onclick = e => { e.stopPropagation(); audio(); music = !music; $('mus').ariaPressed = music; mood(); };
-const ready = PACK ? [PACK.txt] : [fetch('장면.txt').then(r => r.text()), fetch('api/cast').then(r => { LIVE = r.ok; }).catch(() => { })];
-Promise.all([...ready, document.fonts.load('20px G', '해문').catch(() => { })]).then(([t]) => { parse(t); show('platform', 'dusk'); title(); });
+const FILES = ['1_큰줄기', '2_미주', '3_서희', '4_하경', '5_밤과종수', '6_동네'];
+const ready = PACK ? [Promise.resolve(PACK.txt)] : [Promise.all(FILES.map(f => fetch(`대본/${f}.txt`).then(r => r.text()))).then(a => a.join('\n')), fetch('api/cast').then(r => { LIVE = r.ok; }).catch(() => { }), fetch('그림/목록.json').then(r => r.json()).then(a => a.forEach(n => { PICS[n] = `그림/${n}.webp`; }))];
+Promise.all([...ready, document.fonts.load('20px G', '해문').catch(() => { })]).then(([t]) => { parse(t); show('title', 'dusk'); title(); });
