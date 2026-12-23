@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 from nm.common import *
-from nm import space, sat
+from nm import space, sat, sat2, drone
 
 name = sys.argv[1]; W = int(sys.argv[2]) if len(sys.argv) > 2 else 1280; H = int(sys.argv[3]) if len(sys.argv) > 3 else 720; SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 96
 reset(); sc = bpy.context.scene
@@ -43,6 +43,37 @@ def shot_eclipse():
     sd = (0.17, 0.04, -1); space.build_space(sd, (0.02, 0.01, -1), spin=SPIN, dist=33000, stars=0.6)
     S = sat.build_sat(); sat.set_wing(S, 'L', -1.25); sat.set_wing(S, 'R', -1.25); sat.set_arm(S, (0.9, -3.3, -3.4), (0.9, -3.6, -30), 1.0)
     look(cam, (3.5, 1.2, 15), (1.2, 0.2, -3)); fov(24); sc.view_settings.exposure = 1.6
+def studio(key=600, tgt=(0, 0, 0), size=14):
+    # 디자인 확인용 무대: 어두운 배경, 큰 부드러운 조명
+    w = bpy.data.worlds.new('studio'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.012, 0.013, 0.016, 1)
+    bm = bmesh_floor(size); 
+    def area(loc, energy, sz, col=(1, 1, 1)):
+        l = bpy.data.lights.new('a', 'AREA'); l.energy = energy; l.size = sz; l.color = col; o = link(bpy.data.objects.new('a', l)); o.location = loc; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = aim_quat(Vector(tgt) - Vector(loc)); return o
+    s = size / 14
+    area((-5 * s, 6 * s, -6 * s), key, 6 * s); area((7 * s, 3 * s, -3 * s), key * 0.35, 5 * s); area((2 * s, 5 * s, 7 * s), key * 0.6, 4 * s); area((0, -1 * s, -8 * s), key * 0.12, 8 * s)
+def bmesh_floor(size):
+    import bmesh as _b
+    m, nt, b = new_mat('floor'); b.inputs['Base Color'].default_value = (0.02, 0.022, 0.026, 1); b.inputs['Roughness'].default_value = 0.6
+    g = _b.new(); _b.ops.create_grid(g, x_segments=1, y_segments=1, size=size * 3); o = obj_from_bm(g, 'floor', m, None, (0, FLOOR_Y, 0), (math.pi / 2, 0, 0), smooth=False); return o
+FLOOR_Y = -1.0
+def shot_d_drone():
+    global FLOOR_Y; FLOOR_Y = -1.25; studio(260, size=5)
+    D = drone.build_drone(1.0, 'hover'); look(cam, (-1.7, 0.45, -2.6), (0.0, -0.02, 0)); fov(32); sc.view_settings.exposure = 0.0
+    cd.dof.use_dof = True; cd.dof.focus_distance = 2.5; cd.dof.aperture_fstop = 8
+def shot_d_head():
+    global FLOOR_Y; FLOOR_Y = -0.56; studio(90, size=4)
+    S2 = sat2.build_sat2(); S2['root'].location = (0, 200, 0)   # 몸체는 화면 밖으로
+    for i, (x, v, ry) in enumerate(((-1.0, 0.25, 0.45), (0.0, 0.5, 0.12), (1.0, 0.0, -0.5))):
+        r = empty('h%d' % i, None, (x, 0, 0), (0, ry, 0)); sat2.build_head(r, S2['M'], v)
+    look(cam, (0.0, 0.5, -3.6), (0, -0.05, 0)); fov(28); sc.view_settings.exposure = 0.0
+def shot_d_body():
+    sd = (-0.55, 0.5, -0.67); space.build_space(sd, (0.35, -0.15, 0.92), spin=SPIN + 3.14)
+    S = sat2.build_sat2(); sat2.set_blades(S, 0.0, (0.5, 0.5, 0.5, 0.5)); sat2.set_head(S, (0.0, 3.0, -1.9), (-3.0, 3.2, -9.0), 0.5, 1.0)
+    look(cam, (-7.5, 3.0, -11.5), (0.6, 0.6, 0.6)); fov(40); sc.view_settings.exposure = -0.4
+def shot_d_body_close():
+    sd = (-0.55, 0.5, -0.67); space.build_space(sd, (0.35, -0.15, 0.92), spin=SPIN + 3.14)
+    S = sat2.build_sat2(); sat2.set_blades(S, 0.0, (0.5, 0.5, 0.5, 0.5)); sat2.set_head(S, (0.0, 3.0, -1.9), (-3.0, 3.2, -9.0), 0.5, 1.0)
+    look(cam, (-3.6, 2.4, -6.4), (0.0, 1.1, -1.2)); fov(34); sc.view_settings.exposure = -0.4
 SPIN = float(os.environ.get('SPIN', '2.35'))
 globals()['shot_' + name]()
 sc.render.filepath = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', name + '.png')
