@@ -116,7 +116,7 @@ export function buildSpace(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
   const cubeCam = new THREE.CubeCamera(0.01, 400, cubeRT);
-  const fillSky = new THREE.Mesh(new THREE.SphereGeometry(350, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.13, 0.09), side: THREE.BackSide, depthWrite: false }));
+  const fillSky = new THREE.Mesh(new THREE.SphereGeometry(350, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.043, 0.034), side: THREE.BackSide, depthWrite: false }));
   fillSky.visible = false; fillSky.renderOrder = -20; scene.add(fillSky);
   let envRT = null, envKey = '';
   function spaceEnv(key) {

@@ -29,21 +29,34 @@ export function buildMaterials() {
   M.darkMetal = new THREE.MeshStandardMaterial({ color: 0x2b2d31, metalness: 0.9, roughness: 0.45 });
   M.black = new THREE.MeshStandardMaterial({ color: 0x0b0b0d, metalness: 0.3, roughness: 0.6 });
   M.white = new THREE.MeshStandardMaterial({ color: 0xbdbdb8, metalness: 0.05, roughness: 0.6 });
+  const paintTex = (seed, lines) => canvasTex(1024, 1024, (g, w) => {
+    g.fillStyle = '#c9c9c4'; g.fillRect(0, 0, w, w); const r = rng(seed);
+    for (let i = 0; i < 2600; i++) { const a = r() * 0.05; g.fillStyle = r() < 0.5 ? `rgba(60,55,45,${a})` : `rgba(255,255,255,${a})`; const x = r() * w, y = r() * w; g.fillRect(x, y, 4 + r() * 60, 1 + r() * 3); }
+    for (let i = 0; i < 40; i++) { const x = r() * w, y = r() * w; const gr = g.createLinearGradient(x, y, x, y + 80 + r() * 200); gr.addColorStop(0, `rgba(70,62,50,${0.05 + r() * 0.07})`); gr.addColorStop(1, 'rgba(70,62,50,0)'); g.fillStyle = gr; g.fillRect(x, y, 3 + r() * 14, 280); }
+    g.strokeStyle = 'rgba(40,40,40,0.55)'; g.lineWidth = 1.5;
+    for (let i = 1; i < lines; i++) { g.beginPath(); g.moveTo((i * w) / lines, 0); g.lineTo((i * w) / lines, w); g.stroke(); g.beginPath(); g.moveTo(0, (i * w) / lines); g.lineTo(w, (i * w) / lines); g.stroke(); }
+    g.fillStyle = 'rgba(50,50,50,0.6)'; for (let i = 0; i <= lines; i++) for (let j = 0; j <= lines; j++) for (const [dx, dy] of [[8, 8], [-8, 8], [8, -8], [-8, -8]]) { g.beginPath(); g.arc((i * w) / lines + dx, (j * w) / lines + dy, 1.6, 0, 6.3); g.fill(); }
+  });
+  M.whitePanel = new THREE.MeshStandardMaterial({ map: paintTex(5, 6), metalness: 0.05, roughness: 0.55 });
+  const radT = canvasTex(512, 1024, (g, w, h) => { g.fillStyle = '#b9bab6'; g.fillRect(0, 0, w, h); for (let x = 8; x < w; x += 22) { const gr = g.createLinearGradient(x, 0, x + 14, 0); gr.addColorStop(0, '#8f908c'); gr.addColorStop(0.5, '#d6d7d2'); gr.addColorStop(1, '#8f908c'); g.fillStyle = gr; g.fillRect(x, 10, 14, h - 20); } g.strokeStyle = '#55565a'; g.lineWidth = 3; for (let y = 0; y <= h; y += h / 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.lineWidth = 8; g.strokeRect(0, 0, w, h); });
+  M.radiator = new THREE.MeshStandardMaterial({ map: radT, metalness: 0.3, roughness: 0.45 });
+  const tileT = canvasTex(512, 512, (g, w) => { g.fillStyle = '#1c1714'; g.fillRect(0, 0, w, w); const r = rng(12); const s = 32; for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) { const x = i * s + (j % 2) * s / 2 - s, y = j * s * 0.87; const v = 28 + r() * 26; g.fillStyle = `rgb(${v + 8},${v},${v - 4})`; g.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + (k * Math.PI) / 3; g.lineTo(x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55); } g.closePath(); g.fill(); } }, { repeat: [6, 3] });
+  M.tile = new THREE.MeshStandardMaterial({ map: tileT, roughness: 0.85 });
   M.tape = new THREE.MeshStandardMaterial({ color: 0xa86f22, metalness: 0.8, roughness: 0.45 });
   M.glass = new THREE.MeshPhysicalMaterial({ color: 0x0a0d12, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, reflectivity: 1, envMapIntensity: 1.6 });
   M.winGlass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.07, envMapIntensity: 1.0, depthWrite: false });
   // 태양전지 앞면
   const cellTex = canvasTex(512, 1024, (g, w, h) => {
     g.fillStyle = '#06080d'; g.fillRect(0, 0, w, h);
-    const nx = 6, ny = 12, cw = w / nx, ch = h / ny;
+    const nx = 10, ny = 20, cw = w / nx, ch = h / ny;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const v = 8 + Math.floor(Math.random() * 10);
-      g.fillStyle = `rgb(${v},${v + 3},${v + 16})`; g.fillRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4);
+      const v = 6 + Math.floor(Math.random() * 12);
+      g.fillStyle = `rgb(${v},${v + 5},${v + 26})`; g.fillRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4);
       g.strokeStyle = 'rgba(150,160,180,0.35)'; g.lineWidth = 1;
-      for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(i * cw + 2, j * ch + (k * ch) / 4); g.lineTo(i * cw + cw - 2, j * ch + (k * ch) / 4); g.stroke(); }
+      for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(i * cw + 2, j * ch + (k * ch) / 3); g.lineTo(i * cw + cw - 2, j * ch + (k * ch) / 3); g.stroke(); }
       g.fillStyle = 'rgba(190,195,205,0.7)'; g.fillRect(i * cw + cw / 2 - 1, j * ch + 2, 2, ch - 4);
     }
-    g.strokeStyle = '#3b3f48'; g.lineWidth = 3;
+    g.strokeStyle = '#4a4e57'; g.lineWidth = 2;
     for (let i = 0; i <= nx; i++) { g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, h); g.stroke(); }
     for (let j = 0; j <= ny; j++) { g.beginPath(); g.moveTo(0, j * ch); g.lineTo(w, j * ch); g.stroke(); }
   });
@@ -107,8 +120,26 @@ export function buildSat(M) {
   const oct = (r) => { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); } s.closePath(); return s; };
   // 창 쪽 끝판(-Z): 가운데 구멍
   const capS = oct(HULL_R); const hole = new THREE.Path(); hole.absarc(0, 0.05, 0.52, 0, Math.PI * 2, true); capS.holes.push(hole);
-  const capF = mesh(new THREE.ShapeGeometry(capS, 48), M.blankets[2], [0, 0, -2.7], [0, Math.PI, 0], ext);
-  const capB = mesh(new THREE.ShapeGeometry(oct(HULL_R)), M.blankets[1], [0, 0, 2.7], null, ext);
+  const wedge = (r0, r1, a0, a1, seed) => {
+    const g = new THREE.PlaneGeometry(1, 1, 16, 16), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) + 0.5, v = p.getY(i) + 0.5; const a = a1 - (a1 - a0) * u;
+      const rr = (r0 + (r1 / Math.cos(a - (a0 + a1) / 2) - r0) * v);
+      const edge = (1 - Math.pow(2 * u - 1, 6)) * (1 - Math.pow(2 * v - 1, 6));
+      const n1 = fbm(u * 3 + seed, v * 3 + seed, 3, seed), n2 = Math.abs(fbm(u * 8 + seed, v * 8, 2, seed + 4) - 0.5);
+      p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, edge * (0.02 + n1 * 0.045 - n2 * 0.03));
+    }
+    g.computeVertexNormals(); return g;
+  };
+  mesh(new THREE.ShapeGeometry(capS, 48), M.darkMetal, [0, 0, -2.69], [0, Math.PI, 0], ext);
+  mesh(new THREE.ShapeGeometry(oct(HULL_R)), M.darkMetal, [0, 0, 2.69], null, ext);
+  for (let k = 0; k < 8; k++) {
+    const a0 = Math.PI / 8 + (k * Math.PI) / 4 + 0.012, a1 = a0 + Math.PI / 4 - 0.024;
+    const wf = mesh(wedge(0.66, FLAT - 0.02, a0, a1, k + 40), M.blankets[k % 4], [0, 0.0, -2.7], [0, Math.PI, 0], ext);
+    const wb = mesh(wedge(0.72, FLAT - 0.02, a0, a1, k + 60), M.blankets[(k + 2) % 4], [0, 0, 2.7], null, ext);
+    const sp = (z, ry) => { const t = mesh(new THREE.BoxGeometry(0.035, FLAT - 0.7, 0.012), M.tape, [Math.cos(a0 - 0.012) * (FLAT + 0.66) / 2 * (ry ? -1 : 1), Math.sin(a0 - 0.012) * (FLAT + 0.66) / 2, z], [0, 0, (ry ? -1 : 1) * (a0 - 0.012) - Math.PI / 2 * (ry ? -1 : 1)], ext); };
+    sp(-2.705, true); sp(2.705, false);
+  }
   // 팔각 모서리 테이프와 끝 테
   for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; mesh(new THREE.BoxGeometry(0.07, 0.03, 5.4), M.metal, [Math.cos(a) * (HULL_R - 0.012), Math.sin(a) * (HULL_R - 0.012), 0], [0, 0, a + Math.PI / 2], ext); }
   for (const z of [-2.7, -0.9, 0.9, 2.7]) { const ring = mesh(new THREE.TorusGeometry(HULL_R * 0.985, 0.035, 6, 8), M.metal, [0, 0, z], [0, 0, Math.PI / 8], ext); }
@@ -130,7 +161,7 @@ export function buildSat(M) {
   const facet = (k) => Math.PI / 8 + Math.PI / 8 + (k * Math.PI) / 4; // 면의 가운데 각
   const onFacet = (k, u, z, o, lift = 0) => { const a = (k * Math.PI) / 4; const nx = Math.cos(a), ny = Math.sin(a); o.position.set(nx * (FLAT + lift) - ny * u, ny * (FLAT + lift) + nx * u, z); o.rotation.set(0, 0, a - Math.PI / 2); ext.add(o); return o; };
   // 방열판(흰 판) — 대각 면
-  for (const k of [1, 3]) { const p = new THREE.Mesh(rbox(1.0, 0.03, 2.6, 0.012), M.white); onFacet(k, 0, 0.0, p, 0.12); for (const z of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), M.metal); onFacet(k, 0.3, z, st, 0.05); const st2 = st.clone(); onFacet(k, -0.3, z, st2, 0.05); } }
+  for (const k of [1, 3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.03, 2.6), [M.metal, M.metal, M.radiator, M.metal, M.metal, M.metal]); onFacet(k, 0, 0.0, p, 0.12); for (const z of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), M.metal); onFacet(k, 0.3, z, st, 0.05); const st2 = st.clone(); onFacet(k, -0.3, z, st2, 0.05); } }
   // 은박 상자, 손잡이
   for (let i = 0; i < 16; i++) {
     const k = [0, 4, 5, 7, 6][Math.floor(R() * 5)]; const z = -2.2 + R() * 4.4; const u = (R() - 0.5) * 0.9;
@@ -182,7 +213,7 @@ export function buildSat(M) {
   mesh(new THREE.TorusGeometry(0.66, 0.05, 10, 40), M.darkMetal, [0, 0, 3.2], null, ext);
   const capsule = grp(root, [0, 0, 3.22]);
   {
-    const wp = new THREE.MeshStandardMaterial({ color: 0xc4c4c0, metalness: 0.0, roughness: 0.5 });
+    const wp = M.whitePanel.clone(); wp.map = M.whitePanel.map.clone(); wp.map.wrapS = wp.map.wrapT = THREE.RepeatWrapping; wp.map.repeat.set(4, 1.5); wp.map.needsUpdate = true;
     const pr = [[0.0, 0], [0.5, 0], [0.56, 0.06], [0.6, 0.3], [1.28, 1.75], [1.32, 1.9], [1.32, 2.7], [1.25, 2.82], [1.0, 2.98], [0.5, 3.1], [0, 3.13]].map((p) => new THREE.Vector2(p[0], p[1]));
     const body = mesh(new THREE.LatheGeometry(pr, 64), wp, null, [Math.PI / 2, 0, 0], capsule);
     mesh(new THREE.TorusGeometry(0.58, 0.05, 10, 40), M.metal, [0, 0, 0.03], null, capsule);
@@ -190,7 +221,7 @@ export function buildSat(M) {
     mesh(new THREE.CylinderGeometry(1.325, 1.325, 0.05, 64, 1, true), M.black, [0, 0, 2.66], [Math.PI / 2, 0, 0], capsule);
     for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; const w = mesh(new THREE.CircleGeometry(0.11, 24), M.glass, [Math.cos(a) * 0.93, Math.sin(a) * 0.93, 1.0], null, capsule); w.lookAt(capsule.localToWorld(V3(Math.cos(a) * 3, Math.sin(a) * 3, 0.2))); mesh(new THREE.TorusGeometry(0.115, 0.016, 8, 24), M.metal, null, null, w); }
     for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; const pod = mesh(rbox(0.3, 0.14, 0.5, 0.04), wp, [Math.cos(a) * 1.36, Math.sin(a) * 1.36, 2.3], [0, 0, a + Math.PI / 2], capsule); nozzle(capsule, [Math.cos(a) * 1.44, Math.sin(a) * 1.44, 2.0], [0, 0, -1]); }
-    const hs = mesh(new THREE.SphereGeometry(2.4, 48, 12, 0, Math.PI * 2, 0, 0.56), new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 0.8 }), [0, 0, 0.98], [Math.PI / 2, 0, 0], capsule);
+    const hs = mesh(new THREE.SphereGeometry(2.4, 48, 12, 0, Math.PI * 2, 0, 0.56), M.tile, [0, 0, 0.98], [Math.PI / 2, 0, 0], capsule);
     capsule.userData.light = new THREE.PointLight(0xffffff, 0, 30, 2); capsule.userData.light.position.set(0, 1.4, 1.2); capsule.add(capsule.userData.light);
     const strobe = mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), [0, 1.36, 2.3], null, capsule); capsule.userData.strobe = strobe;
   }
@@ -244,7 +275,7 @@ export function buildSat(M) {
     const ringMat = new THREE.MeshStandardMaterial({ color: 0x241c08, emissive: new THREE.Color(1.0, 0.72, 0.1), emissiveIntensity: 3, roughness: 0.4 });
     const ring = mesh(new THREE.TorusGeometry(0.15, 0.017, 12, 64), ringMat, [0, 0, -0.4], null, hb);
     mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 64), M.darkMetal, [0, 0, -0.385], null, hb);
-    const rl = new THREE.PointLight(new THREE.Color(1, 0.8, 0.3), 0, 4, 2); rl.position.set(0, 0, -0.55); hb.add(rl);
+    const rl = new THREE.PointLight(new THREE.Color(1, 0.8, 0.3), 0, 1.2, 2); rl.position.set(0, 0, -0.55); hb.add(rl);
     mesh(rbox(0.06, 0.05, 0.12, 0.012), M.black, [0.1, 0.14, -0.1], null, hb);
     mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 10), M.glass, [-0.09, 0.12, -0.28], [Math.PI / 2, 0, 0], hb);
     head.userData = { ringMat, rl };
@@ -261,7 +292,7 @@ export function buildSat(M) {
     head.position.copy(W); tmpA.set(look[0] - W.x, look[1] - W.y, look[2] - W.z).normalize();
     // 머리의 위쪽을 일정하게: 세계 Y에 가깝게
     const m = new THREE.Matrix4().lookAt(W, tmpB.copy(W).add(tmpA), Y); head.quaternion.setFromRotationMatrix(m);
-    head.userData.ringMat.emissiveIntensity = 0.25 + ringI * 5.5; head.userData.rl.intensity = ringI * 1.6;
+    head.userData.ringMat.emissiveIntensity = 0.25 + ringI * 5.5; head.userData.rl.intensity = ringI * 0.12;
   }
 
   // 분사구 위치(효과용)

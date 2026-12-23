@@ -1,27 +1,27 @@
 // 꿀벌1호 실내: 누빔 천 벽의 좁은 방과 소품
 // 방 좌표(위성 좌표와 같음): x ±1.05, y ±1.05, z -2.3(창) ~ +2.3(해치)
 import * as THREE from 'three';
-import { rng, canvasTex, normalFromHeight, mesh, grp, V3, rbox, hash2, clamp, lerp } from './util.js';
+import { rng, canvasTex, normalFromHeight, mesh, grp, V3, rbox, hash2, clamp, lerp, fbm } from './util.js';
 import { tube } from './sat.js';
 
 export const WIN = [0, 0.05, -2.3];
 export const GRILLE = [0.1, -1.05, -0.9];
 
 function quiltMaps() {
-  const n = 512, H = new Float32Array(n * n), cells = 6;
+  const n = 512, H = new Float32Array(n * n), cells = 4;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const u = (x / n) * cells, v = (y / n) * cells;
     const a = (u + v), b = (u - v);
     const fa = Math.abs(Math.sin(Math.PI * a)), fb = Math.abs(Math.sin(Math.PI * b));
-    let h = Math.pow(fa * fb, 0.35);
+    let h = Math.pow(fa * fb, 0.5);
     // 박음질 골
-    const st = Math.min(fa, fb); h *= 0.25 + 0.75 * Math.min(1, st * 6);
+    const st = Math.min(fa, fb); h *= 0.55 + 0.45 * Math.min(1, st * 5);
     h += (hash2(x, y, 5) - 0.5) * 0.035 + Math.sin(x * 1.9) * 0.008 + Math.sin(y * 1.9) * 0.008;
     H[y * n + x] = h;
   }
   const nm = normalFromHeight(H, n, n, 3.2);
   const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); const img = g.createImageData(n, n);
-  for (let i = 0; i < n * n; i++) { const v = 205 + H[i] * 45 + (hash2(i % n, (i / n) | 0, 9) - 0.5) * 6; img.data[i * 4] = v; img.data[i * 4 + 1] = v - 1; img.data[i * 4 + 2] = v - 5; img.data[i * 4 + 3] = 255; }
+  for (let i = 0; i < n * n; i++) { const v = 214 + H[i] * 8 + fbm((i % n) / 90, ((i / n) | 0) / 90, 3, 2) * 14 + (hash2(i % n, (i / n) | 0, 9) - 0.5) * 6; img.data[i * 4] = v; img.data[i * 4 + 1] = v - 1; img.data[i * 4 + 2] = v - 5; img.data[i * 4 + 3] = 255; }
   g.putImageData(img, 0, 0);
   const col = new THREE.CanvasTexture(c); col.colorSpace = THREE.SRGBColorSpace; col.wrapS = col.wrapT = THREE.RepeatWrapping; col.anisotropy = 8;
   return { nm, col };
@@ -44,7 +44,7 @@ export function buildRoom(M, renderer) {
   const IM = []; // 실내 재질(실내 조명 밝기에 따라 주변광을 같이 조절)
   const im = (m) => { IM.push(m); return m; };
   const q = quiltMaps();
-  const quilt = (rx, ry) => { const nm = q.nm.clone(); nm.repeat.set(rx, ry); nm.needsUpdate = true; const c = q.col.clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return im(new THREE.MeshPhysicalMaterial({ map: c, normalMap: nm, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, sheen: 0.6, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.9, 0.9, 0.88) })); };
+  const quilt = (rx, ry) => { const nm = q.nm.clone(); nm.repeat.set(rx, ry); nm.needsUpdate = true; const c = q.col.clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return im(new THREE.MeshPhysicalMaterial({ map: c, normalMap: nm, normalScale: new THREE.Vector2(0.42, 0.42), roughness: 0.95, metalness: 0, sheen: 0.6, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.9, 0.9, 0.88) })); };
   const alu = im(new THREE.MeshStandardMaterial({ color: 0xb4b8bc, metalness: 1, roughness: 0.42 }));
   const dark = im(new THREE.MeshStandardMaterial({ color: 0x25272b, metalness: 0.6, roughness: 0.5 }));
   const plastic = im(new THREE.MeshStandardMaterial({ color: 0xdedcd4, metalness: 0, roughness: 0.6 }));
@@ -54,12 +54,12 @@ export function buildRoom(M, renderer) {
   const strapM = im(new THREE.MeshStandardMaterial({ color: 0x3b4a5e, roughness: 0.9 }));
 
   // ── 벽
-  const wallSide = quilt(8, 3.6), wallEnd = quilt(3.6, 3.6);
+  const wallSide = quilt(6.5, 3), wallEnd = quilt(3, 3);
   const mkWall = (w, h, mat, pos, rot) => { const m = mesh(new THREE.PlaneGeometry(w, h), mat, pos, rot, room); m.receiveShadow = true; return m; };
   mkWall(4.6, 2.1, wallSide, [1.05, 0, 0], [0, -Math.PI / 2, 0]);
   mkWall(4.6, 2.1, wallSide, [-1.05, 0, 0], [0, Math.PI / 2, 0]);
-  mkWall(2.1, 4.6, quilt(3.6, 8), [0, 1.05, 0], [Math.PI / 2, 0, 0]);
-  mkWall(2.1, 4.6, quilt(3.6, 8), [0, -1.05, 0], [-Math.PI / 2, 0, 0]);
+  mkWall(2.1, 4.6, quilt(3, 6.5), [0, 1.05, 0], [Math.PI / 2, 0, 0]);
+  mkWall(2.1, 4.6, quilt(3, 6.5), [0, -1.05, 0], [-Math.PI / 2, 0, 0]);
   const ws = new THREE.Shape(); ws.moveTo(-1.05, -1.05); ws.lineTo(1.05, -1.05); ws.lineTo(1.05, 1.05); ws.lineTo(-1.05, 1.05); ws.closePath();
   const wh = new THREE.Path(); wh.absarc(0, 0.05, 0.47, 0, Math.PI * 2, true); ws.holes.push(wh);
   const wsg = new THREE.ShapeGeometry(ws, 48);
@@ -209,7 +209,7 @@ export function buildRoom(M, renderer) {
   // ── 천장: 조명 막대, 노즐
   const lampM = new THREE.MeshStandardMaterial({ color: 0x555555, emissive: new THREE.Color(1, 0.97, 0.92), emissiveIntensity: 1 });
   const lamps = [];
-  for (const z of [-1.1, 1.1]) { mesh(rbox(0.86, 0.035, 0.16, 0.012), alu, [0, 1.03, z], null, room); mesh(new THREE.BoxGeometry(0.8, 0.012, 0.11), lampM, [0, 1.008, z], null, room); const L = new THREE.PointLight(0xfff5ea, 0, 5.2, 1.6); L.position.set(0, 0.86, z); room.add(L); lamps.push(L); }
+  for (const z of [-1.1, 1.1]) { mesh(rbox(0.86, 0.035, 0.16, 0.012), alu, [0, 1.03, z], null, room); mesh(new THREE.BoxGeometry(0.8, 0.012, 0.11), lampM, [0, 1.008, z], null, room); const L = new THREE.SpotLight(0xfff5ea, 0, 6, 1.25, 0.9, 1.4); L.position.set(0, 0.99, z); L.target.position.set(0, -1, z); room.add(L); room.add(L.target); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.camera.near = 0.05; L.shadow.camera.far = 5; L.shadow.bias = -0.0015; L.shadow.radius = 6; lamps.push(L); }
   const nozzles = [[-0.42, 1.04, -0.9], [0.5, 1.04, -0.75], [0, 1.04, 0.35]];
   for (const n of nozzles) { mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16), alu, n, null, room); mesh(new THREE.CylinderGeometry(0.008, 0.02, 0.045, 12), dark, [n[0], n[1] - 0.03, n[2]], null, room); }
   const fire = grp(room, [-0.55, 1.0, 0.9]);
@@ -246,13 +246,13 @@ export function buildRoom(M, renderer) {
   mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 32, 1, true), im(new THREE.MeshStandardMaterial({ color: 0x9a9c9f, roughness: 0.6, side: THREE.BackSide })), [0, 0, 0.46], [Math.PI / 2, 0, 0], hatch);
 
   // ── 금빛(날개가 되비춘 햇빛)
-  const gold = new THREE.SpotLight(new THREE.Color(1, 0.76, 0.32), 0, 12, 0.1, 0.35, 0.6);
+  const gold = new THREE.SpotLight(new THREE.Color(1, 0.6, 0.16), 0, 12, 0.1, 0.35, 0.6);
   gold.castShadow = true; gold.shadow.mapSize.set(1024, 1024); gold.shadow.camera.near = 0.3; gold.shadow.camera.far = 9; gold.shadow.bias = -0.002;
   room.add(gold); room.add(gold.target);
   const beamM = new THREE.ShaderMaterial({
     uniforms: { uOp: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.6); float a=uOp*f*(0.35+0.65*vUv.y); gl_FragColor=vec4(vec3(1.,.78,.36)*a,1.); }`,
+    fragmentShader: `uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.6); float a=uOp*f*(0.35+0.65*vUv.y); gl_FragColor=vec4(vec3(1.,.62,.2)*a,1.); }`,
   });
   const beam = mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), beamM, null, null, room); beam.visible = false; beam.frustumCulled = false;
 
@@ -277,7 +277,7 @@ export function buildRoom(M, renderer) {
     setScreen(key, draw) { if (key === scrKey) return; scrKey = key; g2.save(); draw(g2, 768, 1024); g2.restore(); scrTex.needsUpdate = true; },
     forceScreen() { scrKey = null; },
     setLights(L, env = 1) {
-      for (const l of lamps) l.intensity = L * 2.6; lampM.emissiveIntensity = 0.02 + L * 6;
+      for (const l of lamps) l.intensity = L * 7; lampM.emissiveIntensity = L * L * 7;
       for (const m of IM) m.envMapIntensity = (0.05 + L * 0.95) * env;
     },
     // 금빛: at=닿는 자리, size=닿는 자리의 반지름(m), I=세기
