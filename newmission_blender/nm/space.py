@@ -11,6 +11,9 @@ def build_space(sun_dir=(0.6, 0.6, 0.3), earth_dir=(0, 0, -1), dist=42164.0, spi
     # ── 해
     sl = bpy.data.lights.new('sun', 'SUN'); sl.energy = sun_strength; sl.angle = math.radians(0.6); sl.color = (1.0, 0.96, 0.9)
     so = link(bpy.data.objects.new('sun', sl)); so.rotation_mode = 'QUATERNION'; so.rotation_quaternion = aim_quat(-sd)
+    # 눈에 보이는 해(금속에 비치는 반짝임도 여기서 나온다)
+    sm = emit('sundisc', (1.0, 0.95, 0.88), 6000.0); so2 = sphere('sundisc', 700.0, sm, None, sd * 150000.0, seg=24)
+    so2.visible_diffuse = False; so2.visible_shadow = False
     # ── 지구
     bm = bmesh.new(); bm.loops.layers.uv.new('UVMap'); bmesh.ops.create_uvsphere(bm, u_segments=192, v_segments=96, radius=ER, calc_uvs=True)
     m, nt, b = new_mat('earth'); tc = N(nt, 'ShaderNodeTexCoord')
@@ -31,7 +34,7 @@ def build_space(sun_dir=(0.6, 0.6, 0.3), earth_dir=(0, 0, -1), dist=42164.0, spi
     nt.links.new(ncol.outputs['Result'], b.inputs['Emission Color']); nt.links.new(nm_.outputs['Value'], b.inputs['Emission Strength'])
     earth = obj_from_bm(bm, 'earth', m); earth.location = ed * dist
     # 극축을 Y로 세우고 경도 돌리기
-    earth.rotation_euler = (-math.pi / 2 + 0.3, spin, 0.1); earth.rotation_mode = 'YXZ'
+    earth.matrix_world = Matrix.Translation(ed * dist) @ Matrix.Rotation(0.18, 4, 'Z') @ Matrix.Rotation(0.25, 4, 'X') @ Matrix.Rotation(spin, 4, 'Y') @ Matrix.Rotation(-math.pi / 2, 4, 'X')
     # ── 대기(가장자리의 푸른 띠, 해를 등지면 붉은 실)
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=64, radius=ER * 1.011)
     am, nt, b = new_mat('atmo'); nt.nodes.remove(b); out = nt.nodes['Material Output']
@@ -47,12 +50,12 @@ def build_space(sun_dir=(0.6, 0.6, 0.3), earth_dir=(0, 0, -1), dist=42164.0, spi
     atmo = obj_from_bm(bm, 'atmo', am); atmo.location = earth.location; atmo.visible_shadow = False
     # ── 별
     w = bpy.data.worlds.new('space'); bpy.context.scene.world = w; w.use_nodes = True; nt = w.node_tree
-    bg = nt.nodes['Background']; tc = N(nt, 'ShaderNodeTexCoord'); vor = N(nt, 'ShaderNodeTexVoronoi'); vor.inputs['Scale'].default_value = 260
+    bg = nt.nodes['Background']; tc = N(nt, 'ShaderNodeTexCoord'); vor = N(nt, 'ShaderNodeTexVoronoi'); vor.inputs['Scale'].default_value = 190
     nt.links.new(tc.outputs['Generated'], vor.inputs['Vector'])
-    r1 = N(nt, 'ShaderNodeMapRange'); r1.inputs['From Min'].default_value = 0.0; r1.inputs['From Max'].default_value = 0.035; r1.inputs['To Min'].default_value = 1; r1.inputs['To Max'].default_value = 0; nt.links.new(vor.outputs['Distance'], r1.inputs['Value'])
+    r1 = N(nt, 'ShaderNodeMapRange'); r1.inputs['From Min'].default_value = 0.0; r1.inputs['From Max'].default_value = 0.045; r1.inputs['To Min'].default_value = 1; r1.inputs['To Max'].default_value = 0; nt.links.new(vor.outputs['Distance'], r1.inputs['Value'])
     pw = N(nt, 'ShaderNodeMath', operation='POWER'); nt.links.new(r1.outputs['Result'], pw.inputs[0]); pw.inputs[1].default_value = 3
-    br = N(nt, 'ShaderNodeMath', operation='POWER'); nt.links.new(vor.outputs['Color'], br.inputs[0]); br.inputs[1].default_value = 6
+    br = N(nt, 'ShaderNodeMath', operation='POWER'); nt.links.new(vor.outputs['Color'], br.inputs[0]); br.inputs[1].default_value = 9
     mu = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); nt.links.new(pw.outputs['Value'], mu.inputs[0]); nt.links.new(br.outputs['Value'], mu.inputs[1])
-    mu2 = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); nt.links.new(mu.outputs['Value'], mu2.inputs[0]); mu2.inputs[1].default_value = 6.0 * stars
+    mu2 = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); nt.links.new(mu.outputs['Value'], mu2.inputs[0]); mu2.inputs[1].default_value = 260.0 * stars
     nt.links.new(mu2.outputs['Value'], bg.inputs['Strength']); bg.inputs['Color'].default_value = (1, 0.96, 0.9, 1)
     return dict(sun=so, earth=earth, atmo=atmo)

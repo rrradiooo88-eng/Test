@@ -31,14 +31,39 @@ def foil_mat(name, color=(1.0, 0.62, 0.2), rough=(0.1, 0.32), crease=22.0, bump=
     rr = N(nt, 'ShaderNodeMapRange'); rr.inputs['To Min'].default_value = rough[0]; rr.inputs['To Max'].default_value = rough[1]; nt.links.new(ns2.outputs[0], rr.inputs['Value']); nt.links.new(rr.outputs['Result'], b.inputs['Roughness'])
     return m
 
-def paint_mat(name, color=(0.78, 0.78, 0.76), rough=0.5, lines=0.0):
+def paint_mat(name, color=(0.72, 0.72, 0.7), rough=0.5, lines=0.0, dirt=0.55):
     m, nt, b = new_mat(name); tc = N(nt, 'ShaderNodeTexCoord')
-    ns = N(nt, 'ShaderNodeTexNoise'); ns.inputs['Scale'].default_value = 6; ns.inputs['Detail'].default_value = 8; nt.links.new(tc.outputs['Object'], ns.inputs['Vector'])
-    mx = N(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mx.inputs['Factor'].default_value = 0.35; mx.inputs['A'].default_value = (*color, 1); nt.links.new(ns.outputs[0], mx.inputs['B']); nt.links.new(mx.outputs['Result'], b.inputs['Base Color'])
-    rr = N(nt, 'ShaderNodeMapRange'); rr.inputs['To Min'].default_value = rough - 0.12; rr.inputs['To Max'].default_value = rough + 0.15; nt.links.new(ns.outputs[0], rr.inputs['Value']); nt.links.new(rr.outputs['Result'], b.inputs['Roughness'])
+    ns = N(nt, 'ShaderNodeTexNoise'); ns.inputs['Scale'].default_value = 5; ns.inputs['Detail'].default_value = 10; ns.inputs['Roughness'].default_value = 0.7; nt.links.new(tc.outputs['Object'], ns.inputs['Vector'])
+    # 세로로 흐른 얼룩
+    mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (30, 30, 1.2); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    st = N(nt, 'ShaderNodeTexNoise'); st.inputs['Scale'].default_value = 1.0; st.inputs['Detail'].default_value = 4; nt.links.new(mp.outputs['Vector'], st.inputs['Vector'])
+    ao = N(nt, 'ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = 0.12; ao.samples = 4
+    aor = N(nt, 'ShaderNodeMapRange'); aor.inputs['From Min'].default_value = 0.45; aor.inputs['From Max'].default_value = 0.95; nt.links.new(ao.outputs['AO'], aor.inputs['Value'])
+    m1 = N(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); m1.inputs['Factor'].default_value = 0.4; m1.inputs['A'].default_value = (*color, 1); nt.links.new(ns.outputs[0], m1.inputs['B'])
+    str_ = N(nt, 'ShaderNodeMapRange'); str_.inputs['From Min'].default_value = 0.35; str_.inputs['From Max'].default_value = 0.75; str_.inputs['To Min'].default_value = 0.72; str_.inputs['To Max'].default_value = 1.0; nt.links.new(st.outputs[0], str_.inputs['Value'])
+    m2 = N(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); m2.inputs['Factor'].default_value = dirt; nt.links.new(m1.outputs['Result'], m2.inputs['A']); nt.links.new(str_.outputs['Result'], m2.inputs['B'])
+    m3 = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(aor.outputs['Result'], m3.inputs['Factor']); m3.inputs['A'].default_value = (0.12, 0.1, 0.08, 1); nt.links.new(m2.outputs['Result'], m3.inputs['B'])
+    nt.links.new(m3.outputs['Result'], b.inputs['Base Color'])
+    rr = N(nt, 'ShaderNodeMapRange'); rr.inputs['To Min'].default_value = rough - 0.15; rr.inputs['To Max'].default_value = rough + 0.2; nt.links.new(ns.outputs[0], rr.inputs['Value']); nt.links.new(rr.outputs['Result'], b.inputs['Roughness'])
+    nb = N(nt, 'ShaderNodeBump'); nb.inputs['Strength'].default_value = 0.08; nb.inputs['Distance'].default_value = 0.01; nt.links.new(ns.outputs[0], nb.inputs['Height']); last = nb
     if lines > 0:
-        br = N(nt, 'ShaderNodeTexBrick'); br.inputs['Scale'].default_value = lines; br.inputs['Mortar Size'].default_value = 0.006; br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (1, 1, 1, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1); nt.links.new(tc.outputs['Object'], br.inputs['Vector'])
-        bp = N(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.6; bp.inputs['Distance'].default_value = 0.004; nt.links.new(br.outputs['Color'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+        br = N(nt, 'ShaderNodeTexBrick'); br.inputs['Scale'].default_value = lines; br.inputs['Mortar Size'].default_value = 0.005; br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (1, 1, 1, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1); nt.links.new(tc.outputs['Object'], br.inputs['Vector'])
+        bp = N(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.7; bp.inputs['Distance'].default_value = 0.004; nt.links.new(br.outputs['Color'], bp.inputs['Height']); nt.links.new(nb.outputs['Normal'], bp.inputs['Normal']); last = bp
+    nt.links.new(last.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+def mirror_tile_mat():
+    # 방열판: 작은 거울 타일을 깐 면
+    m, nt, b = new_mat('mirror_tiles'); tc = N(nt, 'ShaderNodeTexCoord')
+    sep = N(nt, 'ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sep.inputs['Vector']); cmb = N(nt, 'ShaderNodeCombineXYZ'); nt.links.new(sep.outputs['X'], cmb.inputs['X']); nt.links.new(sep.outputs['Z'], cmb.inputs['Y'])
+    br = N(nt, 'ShaderNodeTexBrick'); br.offset = 0.0; br.inputs['Scale'].default_value = 16; br.inputs['Mortar Size'].default_value = 0.012; br.inputs['Brick Width'].default_value = 0.5; br.inputs['Row Height'].default_value = 0.5
+    br.inputs['Color1'].default_value = (0.92, 0.93, 0.95, 1); br.inputs['Color2'].default_value = (0.8, 0.82, 0.86, 1); br.inputs['Mortar'].default_value = (0.12, 0.12, 0.12, 1); nt.links.new(cmb.outputs['Vector'], br.inputs['Vector'])
+    nt.links.new(br.outputs['Color'], b.inputs['Base Color']); b.inputs['Metallic'].default_value = 1.0
+    vr = N(nt, 'ShaderNodeTexVoronoi'); vr.inputs['Scale'].default_value = 8; nt.links.new(cmb.outputs['Vector'], vr.inputs['Vector'])
+    rr = N(nt, 'ShaderNodeMapRange'); rr.inputs['To Min'].default_value = 0.03; rr.inputs['To Max'].default_value = 0.14; nt.links.new(vr.outputs['Color'], rr.inputs['Value']); nt.links.new(rr.outputs['Result'], b.inputs['Roughness'])
+    bp = N(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.5; bp.inputs['Distance'].default_value = 0.003; nt.links.new(br.outputs['Fac'], bp.inputs['Height']); bp.invert = True
+    # 타일마다 아주 조금씩 다른 기울기
+    b2 = N(nt, 'ShaderNodeBump'); b2.inputs['Strength'].default_value = 0.04; b2.inputs['Distance'].default_value = 0.02; nt.links.new(br.outputs['Color'], b2.inputs['Height']); nt.links.new(bp.outputs['Normal'], b2.inputs['Normal']); nt.links.new(b2.outputs['Normal'], b.inputs['Normal'])
     return m
 
 def cell_mat():
@@ -50,6 +75,17 @@ def cell_mat():
     # 셀 안의 가는 전극선
     wv = N(nt, 'ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 60; wv.bands_direction = 'Z'; nt.links.new(tc.outputs['Object'], wv.inputs['Vector'])
     bp = N(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.05; nt.links.new(wv.outputs[0], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+def shield_mat():
+    m, nt, b = new_mat('shield'); tc = N(nt, 'ShaderNodeTexCoord')
+    v = N(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 34; nt.links.new(tc.outputs['Object'], v.inputs['Vector'])
+    vc = N(nt, 'ShaderNodeTexVoronoi'); vc.inputs['Scale'].default_value = 34; nt.links.new(tc.outputs['Object'], vc.inputs['Vector'])
+    r = N(nt, 'ShaderNodeMapRange'); r.inputs['From Max'].default_value = 0.03; nt.links.new(v.outputs['Distance'], r.inputs['Value'])
+    bp = N(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.8; bp.inputs['Distance'].default_value = 0.006; nt.links.new(r.outputs['Result'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+    cr = N(nt, 'ShaderNodeMapRange'); cr.inputs['To Min'].default_value = 0.006; cr.inputs['To Max'].default_value = 0.022; nt.links.new(vc.outputs['Color'], cr.inputs['Value'])
+    cm = N(nt, 'ShaderNodeCombineColor'); nt.links.new(cr.outputs['Result'], cm.inputs[0]); nt.links.new(cr.outputs['Result'], cm.inputs[1]); nt.links.new(cr.outputs['Result'], cm.inputs[2]); nt.links.new(cm.outputs[0], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = 0.8
     return m
 
 def blanket(name, center, tx, ty, nrm, w, h, seed, mat, parent, n=56):
@@ -89,7 +125,7 @@ def build_sat():
     M = dict(golds=golds, silver=silver, metal=metal, dark=dark, black=black, white=white, whitep=whitep, tape=tape, glass=glass, cells=cells)
 
     # ── 뼈대와 담요
-    hull = cyl('hull', HULL_R - 0.04, HULL_R - 0.04, 5.4, dark, ext, seg=8, axis='Z'); hull.rotation_euler = (0, 0, math.pi / 8)
+    hull = cyl('hull', HULL_R - 0.04, HULL_R - 0.04, 5.4, dark, ext, seg=8, axis='Z', caps=False); hull.rotation_euler = (0, 0, math.pi / 8)
     for k in range(8):
         a = k * math.pi / 4; nx, ny = math.cos(a), math.sin(a)
         cuts = [-2.7, -0.9, 0.9, 2.7] if k % 2 else [-2.7, -1.5, 1.5, 2.7]
@@ -116,13 +152,13 @@ def build_sat():
     cyl('glass', 0.515, 0.515, 0.03, gm, root, loc=(0, 0.05, -2.56), seg=64, axis='Z')
     glow = cyl('winglow', 0.5, 0.5, 0.01, emit('glow', (1.0, 0.93, 0.82), 6.0), root, loc=(0, 0.05, -2.36), seg=48, axis='Z')
     # ── 이름판, 방열판, 잔 부품
-    pm = pbr('platefg', (0.02, 0.02, 0.022), 0.0, 0.5); pb = paint_mat('platebg', (0.8, 0.8, 0.77))
+    pm = pbr('platefg', (0.02, 0.02, 0.022), 0.0, 0.5); pb = paint_mat('platebg', (0.66, 0.66, 0.63), 0.55, 0, 0.8)
     for s in (-1, 1):
         box('plateback', (0.08, 0.7, 2.0), metal, ext, (s * (FLAT + 0.055), 0.1, 0), bevel=0.01)
         text_plate('꿀벌1호', 1.9, 0.62, ext, (s * (FLAT + 0.105), 0.1, 0), (0, s * math.pi / 2, 0), pm, pb)
     def on_facet(o, k, u, z, lift=0.0):
         a = k * math.pi / 4; nx, ny = math.cos(a), math.sin(a); o.location = (nx * (FLAT + lift) - ny * u, ny * (FLAT + lift) + nx * u, z); o.rotation_euler = (0, 0, a - math.pi / 2); return o
-    radm = paint_mat('radiator', (0.82, 0.82, 0.8), 0.35, lines=9)
+    radm = mirror_tile_mat()
     for k in (1, 3):
         on_facet(box('rad', (1.0, 0.03, 2.6), radm, ext, bevel=0.004), k, 0, 0, 0.13)
         for z in (-1, 1):
@@ -131,7 +167,7 @@ def build_sat():
     for i in range(22):
         k = [0, 4, 5, 7, 6][rng.randint(5)]; z = -2.2 + rng.rand() * 4.4; u = (rng.rand() - 0.5) * 0.9
         if k in (0, 4) and abs(z) < 1.25: continue
-        on_facet(box('eq', (0.16 + rng.rand() * 0.3, 0.07 + rng.rand() * 0.12, 0.2 + rng.rand() * 0.45), silver if rng.rand() < 0.5 else white, ext, bevel=0.012), k, u, z, 0.07)
+        on_facet(box('eq', (0.16 + rng.rand() * 0.3, 0.07 + rng.rand() * 0.12, 0.2 + rng.rand() * 0.45), silver if rng.rand() < 0.8 else golds[1], ext, bevel=0.012), k, u, z, 0.07)
     for k in (0, 2, 4, 5, 6, 7):
         for z in (-1.9, 1.7):
             h = empty('hr', ext); tube('h', (-0.28, 0.08, 0), (0.28, 0.08, 0), 0.012, metal, h); tube('h', (-0.28, 0, 0), (-0.28, 0.08, 0), 0.012, metal, h); tube('h', (0.28, 0, 0), (0.28, 0.08, 0), 0.012, metal, h)
@@ -168,13 +204,23 @@ def build_sat():
     cyl('dockport', 0.62, 0.62, 0.5, metal, ext, loc=(0, 0, 2.95), axis='Z', seg=48); torus('dockring', 0.66, 0.05, dark, ext, (0, 0, 3.2))
     cap = empty('capsule', root, (0, 0, 3.22), (math.pi / 2, 0, 0))  # 캡슐의 축(Y)을 +Z로
     pr = [(0.0, 0), (0.5, 0), (0.56, 0.06), (0.6, 0.3), (1.28, 1.75), (1.32, 1.9), (1.32, 2.7), (1.25, 2.82), (1.0, 2.98), (0.5, 3.1), (0.0, 3.13)]
-    lathe('capbody', pr[:8], whitep, cap); lathe('heatshield', pr[7:], pbr('shield', (0.05, 0.035, 0.028), 0.0, 0.85), cap)
+    lathe('capbody', pr[:8], whitep, cap); lathe('heatshield', pr[7:], shield_mat(), cap)
     for y in (1.93, 2.66): cyl('band', 1.326, 1.326, 0.06, black, cap, loc=(0, y, 0), seg=64, caps=False)
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         w = cyl('capwin', 0.11, 0.11, 0.02, glass, cap, loc=(math.cos(a) * 0.925, 1.0, math.sin(a) * 0.925), seg=24); w.rotation_mode = 'QUATERNION'; w.rotation_quaternion = Vector((0, 1, 0)).rotation_difference(Vector((math.cos(a), 0.47, math.sin(a))).normalized())
+        torus('capwinframe', 0.12, 0.016, metal, w, (0, 0.012, 0), (math.pi / 2, 0, 0), seg=28, rseg=8)
         a2 = i * math.pi / 2; box('rcs', (0.3, 0.5, 0.14), white, cap, (math.cos(a2) * 1.37, 2.3, math.sin(a2) * 1.37), (0, -a2 + math.pi / 2, 0), bevel=0.04)
 
+    for i in range(12):
+        a = i * math.pi / 6; box('latch', (0.07, 0.12, 0.05), dark, cap, (math.cos(a) * 0.6, 0.1, math.sin(a) * 0.6), (0, -a, 0), bevel=0.008)
+    for i in range(24):
+        a = i * math.pi / 12; cyl('capbolt', 0.012, 0.012, 0.02, metal, cap, loc=(math.cos(a) * 1.325, 1.82, math.sin(a) * 1.325), seg=8, axis='X' if abs(math.cos(a)) > 0.7 else 'Z')
+    # 끝판 둘레의 뼈대 고리와 버팀대
+    for z, r in ((-2.74, 1.2), (2.74, 1.15)):
+        torus('capring', r, 0.022, metal, ext, (0, 0, z), seg=48, rseg=8)
+        for i in range(8):
+            a = math.pi / 8 + i * math.pi / 4; tube('capstrut', (math.cos(a) * 0.62, math.sin(a) * 0.62 + (0.05 if z < 0 else 0), z), (math.cos(a) * (HULL_R - 0.03), math.sin(a) * (HULL_R - 0.03), z), 0.018, metal, ext, seg=8)
     # ── 날개
     wings = {}
     for s in (-1, 1):

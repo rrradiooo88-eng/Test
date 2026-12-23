@@ -1,2 +1,5 @@
 out/*.blend
+out/t_*
+out/e_*
+out/earthtest.png
 __pycache__/
