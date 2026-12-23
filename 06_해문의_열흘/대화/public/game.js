@@ -11,7 +11,7 @@ const SPEAK = { 미주: 'mj', 서희: 'sh', 하경: 'hk', 점원: 'hk', 방송: 
 const NAMES = ['나', ...Object.keys(SPEAK)], TALKER = new RegExp(`^(${NAMES.join('|')}): (?:\\[(\\w+)\\] )?(.*)`);
 const SHOWN = { 나: '현우', 점원: '소리사 점원', 방송: '안내방송', 미주엄마: '미주 어머니', 약국: '약국 아주머니', 세탁소: '세탁소 아저씨', 소사: '소사 아저씨', 아버지: '서희 아버지' };
 const PLACES = { // 이름, 지도에서의 자리(%)
-  hill: ['등대 언덕', 80, 15], school: ['해문고', 21, 15], watch: ['정시당', 22, 41], video: ['새로나 비디오', 53, 33], record: ['소리사', 79, 45],
+  hill: ['등대 언덕', 80, 15], school: ['해문고', 21, 15], watch: ['정시당', 22, 41], video: ['새로나 비디오', 53, 33], record: ['소리사', 73, 45],
   snack: ['영자네 분식', 52, 55], crossing: ['건널목', 20, 66], station: ['해문역', 25, 88], pier: ['방파제', 77, 84],
 };
 const DAYS = { 14: ['!시작', '오후', '저녁', '밤'], 15: ['낮', '오후', '!노래자랑', '밤'], 16: ['낮', '오후', '저녁', '밤'], 17: ['!이발소', '낮', '오후', '저녁', '밤'], 18: ['낮', '오후', '!라면파티', '밤'], 19: ['낮', '오후', '저녁', '밤'], 20: ['!소문아침', '낮', '오후', '!정전', '밤'], 21: ['!바다', '낮', '오후', '저녁', '밤'], 22: ['낮', '오후', '!마지막저녁', '끝'] };
@@ -64,7 +64,7 @@ function val(k) {
   if (k === 'day') return S.day; if (HOUR[k]) return +(slot() === k); if (k === '낮오후') return +(slot() !== '저녁');
   if (k === 'tolds') return GIRLS.filter(w => S.v[w + '.told']).length; if (k === 'told1') return GIRLS.filter(w => S.v[w + '.told'] === 1).length;
   if (k === 'dates') return GIRLS.filter(w => S.v[w + '.date']).length; if (k === 'diff') return +(new Set(GIRLS.filter(w => !S.v[w + '.told'] && S.v['lie.' + w]).map(w => S.v['lie.' + w])).size > 1);
-  const [a, b] = k.split('.'); if (a === 's') return S.seen[b] || 0; if (a === 'topic') return S.topics[b] || 0; if (b === 'here') return +(home(a) === S.at);
+  const [a, b] = k.split('.'); if (a === 'at') return +(S.at === b); if (a === 's') return S.seen[b] || 0; if (a === 'topic') return S.topics[b] || 0; if (b === 'here') return +(home(a) === S.at);
   return S.v[k] || 0;
 }
 const ok = c => !c || c.split(' ').every(w => { const m = /^(!?)([^<>=]+)(?:(>=|<|=)(\d+))?$/.exec(w), x = val(m[2]); return m[3] ? (m[3] === '<' ? x < +m[4] : m[3] === '=' ? x === +m[4] : x >= +m[4]) : m[1] ? !x : !!x; });
