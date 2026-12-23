@@ -3,4 +3,6 @@ out/t_*
 out/e_*
 out/earthtest.png
 out/d_sheet.jpg
+out/anim/
+out/animp/
 __pycache__/
