@@ -8,10 +8,10 @@ const SONGS = {
   night: { bpm: 66, ch: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 65], [57, 60, 64, 67], [53, 57, 60, 64], [50, 53, 57, 60], [52, 56, 59, 62]],
     mel: '76:3 74:1 72:4|69:6 0:2|67:4 71:2 72:2|74:6 0:2|76:4 79:2 76:2|72:4 69:4|74:2 72:2 69:2 65:2|71:6 0:2' },
 };
-const MOOD = { video: 'shop', watch: 'shop', record: 'shop', snack: 'shop' };
+const MOOD = { video: 'shop', watch: 'shop', record: 'shop', snack: 'shop', barber: 'shop' };
 let song = 'town', atSea = false, atBug = false, bus, amb, tick, when8 = 0, step = 0;
 function mood(place, t) {
-  if (place) { song = t === 'night' || t === 'dawn' || t === 'dark' || t === 'rain' ? 'night' : MOOD[place] || 'town'; atSea = place === 'pier' || place === 'hill'; atBug = t === 'day' && /station|school|pier|crossing|platform/.test(place); }
+  if (place) { song = t === 'night' || t === 'dawn' || t === 'dark' || t === 'rain' ? 'night' : MOOD[place] || 'town'; atSea = /pier|hill|beach/.test(place); atBug = t === 'day' && /station|school|pier|crossing|platform/.test(place); }
   if (!bus) return; const n = ac.currentTime;
   bus.gain.setTargetAtTime(music ? .16 : 0, n, .3); amb.sea.gain.setTargetAtTime(music && atSea ? .1 : 0, n, .6); amb.bug.gain.setTargetAtTime(music && atBug ? .012 : 0, n, .6);
 }
