@@ -131,7 +131,7 @@ function setFast(v) { fast = v; $('fst').ariaPressed = v; if (v) skip?.(); }
 async function run(steps) {
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
-    if (s.bg) { if (s.bg[1] === 'dawn' && S.day === 22) S.day = 23; const at = S.day === 23 ? '해문역' : { alley: '집 앞 골목', barber: '이발소', hospital: '병원', beach: '해변' }[s.bg[0]]; if (at) head(at); show(s.bg[0], s.bg[1], s.bg.slice(2)); }
+    if (s.bg) { if (s.bg[1] === 'dawn' && S.day === 22) S.day = 23; const at = S.day === 23 ? '해문역' : { alley: '집 앞 골목', barber: '이발소', hospital: '병원', beach: s.bg[2] === 'photo' ? '건널목' : '해변', home: '집', platform: '해문역' }[s.bg[0]] || PLACES[s.bg[0]]?.[0]; if (at) head(at); show(s.bg[0], s.bg[1], s.bg.slice(2)); }
     else if (s.fx) fx(s.fx);
     else if (s.topic) addTopic(s.topic);
     else if (s.know) know(...s.know);
