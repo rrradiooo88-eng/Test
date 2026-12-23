@@ -13,7 +13,9 @@ const PLACES = { // 이름, 여는 시각과 닫는 시각(분), 있는 사람
   pier: { n: '방파제', idle: '낚시하는 아저씨가 혼자 앉아 있다. 한 마리도 못 잡았다.' },
   station: { n: '해문역', idle: '대합실에 아무도 없다. 역 시계는 여전히 3시 40분이다.' },
 };
-let S, T = {}, cast = {}, sound = true;
+const PACK = window.PACK; // 파일 하나로 묶은 판이면 글, 그림, 목소리가 여기 들어 있다
+let LIVE = false; // 자유 대화를 쓸 수 있는지
+let S, T = {}, cast = {}, sound = true, music = true;
 const fresh = () => ({ day: 14, time: 930, v: {}, seen: {}, memo: { mj: [], sh: [], hk: [] }, log: { mj: [], sh: [], hk: [] }, day1: {} });
 const save = () => store.set(KEY, S);
 
@@ -39,15 +41,15 @@ const fx = s => s.split(' ').filter(Boolean).forEach(w => { const m = /^([\w.]+)
 
 // ── 소리
 let ac, vol, nodes = [], at = 0;
-function audio() { if (!ac) { ac = new AudioContext(); vol = ac.createGain(); vol.gain.value = 1.8; vol.connect(ac.destination); } ac.resume(); }
+function audio() { if (!ac) { ac = new AudioContext(); vol = ac.createGain(); vol.gain.value = 1.8; vol.connect(ac.destination); } ac.resume(); bgm(); }
 function hush() { nodes.forEach(n => { try { n.stop(); } catch { } }); nodes = []; at = 0; }
 function playBuf(b) { const q = ac.createBufferSource(); q.buffer = b; q.connect(vol); at = Math.max(at, ac.currentTime + .03); q.start(at); at += b.duration; nodes.push(q); q.onended = () => nodes = nodes.filter(x => x !== q); }
 function pcm(b64, rate) { if (!sound || !ac) return; const s = atob(b64), n = s.length >> 1; if (!n) return; const b = ac.createBuffer(1, n, rate), d = b.getChannelData(0); for (let i = 0; i < n; i++) { const v = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; d[i] = (v > 32767 ? v - 65536 : v) / 32768; } playBuf(b); }
 const voiced = new Map();
 const spoken = t => t.replace(/\([^)]*\)/g, '').replace(/^\.\.\./, '').trim();
 function voice(line) { // 다음 대사를 미리 만들어 두면 넘기자마자 소리가 난다
-  const who = SPEAK[line?.who], text = who && spoken(line.t); if (!text || !sound || !/[가-힣]/.test(text)) return null;
-  const k = who + text; if (!voiced.has(k)) voiced.set(k, post('api/say', { who, text }).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && ac.decodeAudioData(b)).catch(() => null)); return voiced.get(k);
+  const who = SPEAK[line?.who], text = who && spoken(line.t); if (!ac || !text || !sound || !/[가-힣]/.test(text)) return null;
+  const k = who + text; if (!voiced.has(k)) voiced.set(k, (PACK ? Promise.resolve(PACK.voice[k] ? Uint8Array.from(atob(PACK.voice[k]), c => c.charCodeAt(0)).buffer : null) : post('api/say', { who, text }).then(r => r.ok ? r.arrayBuffer() : null)).then(b => b && ac.decodeAudioData(b)).catch(() => null)); return voiced.get(k);
 }
 const post = (u, b, signal) => fetch(u, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
 
@@ -55,8 +57,8 @@ const post = (u, b, signal) => fetch(u, { method: 'POST', signal, headers: { 'co
 const FACE = { video: 'mj', watch: 'sh', record: 'hk' };
 let shown;
 function show(place, t, flags = []) {
-  const key = [place, t, flags].join(); if (key === shown) return; shown = key;
-  $('pic').querySelector('canvas')?.remove(); $('pic').style.backgroundImage = FACE[place] ? `url(${FACE[place]}.webp)` : '';
+  mood(place, t); const key = [place, t, flags].join(); if (key === shown) return; shown = key;
+  $('pic').querySelector('canvas')?.remove(); $('pic').style.backgroundImage = FACE[place] ? `url(${PACK ? PACK.img[FACE[place]] : FACE[place] + '.webp'})` : '';
   if (FACE[place]) return;
   PLACE.train = flags.includes('train'); PLACE.fixed = flags.includes('fixed');
   const src = place_(place, t), c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); $('pic').prepend(c);
@@ -95,12 +97,16 @@ async function run(steps) {
 }
 async function scene(id) { await run(T[id].steps); hush(); S.seen[id] = 1; }
 
+// ── 써 둔 수다: 한 사람과 하루에 하나씩
+const nextChat = p => S.day1['수다' + p + S.day] ? null : Object.values(T).find(s => s.place === p && s.when.startsWith('수다') && !S.seen[s.id] && ok(s.when.slice(3)));
+async function chat(p) { const c = nextChat(p); if (!c) return false; S.day1['수다' + p + S.day] = 1; await scene(c.id); return true; }
+
 // ── 자유 대화
 const ARMY = /군대|입대|입영|영장|논산|훈련소/;
 async function talk(who) {
   const L = S.log[who], name = () => who === 'hk' && !S.v['hk.name'] ? '점원' : WHO[who];
   const st = () => ({ who, day: S.day, told: !!S.v[who + '.told'], named: !!S.v['hk.name'], memo: S.memo[who].slice(-10), history: L.slice(-16) });
-  post('api/warm', st()).catch(() => { });
+  if (LIVE) post('api/warm', st()).catch(() => { });
   text('', josa(name(), '이 ', '가 ') + { mj: '반납된 테이프를 정리하고 있다.', sh: '돋보기를 끼고 시계를 들여다본다.', hk: '테이프를 가나다순으로 꽂고 있다.' }[who]);
   let ctl, note = '';
   for (; ;) {
@@ -109,14 +115,20 @@ async function talk(who) {
     const go = await new Promise(r => {
       const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.maxLength = 200; i.placeholder = '하고 싶은 말을 쓴다'; i.setAttribute('aria-label', '할 말'); i.autocomplete = 'off'; b.textContent = '말한다'; f.append(i, b);
       f.onsubmit = e => { e.preventDefault(); const t = i.value.trim(); if (t) { audio(); r({ t }); } };
-      const xs = [f]; const btn = (t, v) => { const x = document.createElement('button'); x.textContent = t; x.onclick = () => { audio(); r(v); }; xs.push(x); };
+      const xs = LIVE ? [f] : []; const btn = (t, v) => { const x = document.createElement('button'); x.textContent = t; x.onclick = () => { audio(); r(v); }; xs.push(x); };
+      if (nextChat(S.at)) btn('말을 건다', { chat: 1 });
       if (!S.v[who + '.told']) btn('군대 간다고 말한다', { sc: 1 });
       if (who === 'hk' && !S.v['hk.name'] && S.seen['학교1']) btn('이름을 맞힌다', { nm: 1 });
       btn('나간다', { out: 1 });
-      const n = document.createElement('div'); n.id = 'info'; n.textContent = note; xs.push(n); $('act').className = ''; $('act').replaceChildren(...xs); if (matchMedia('(hover:hover)').matches) i.focus();
+      const n = document.createElement('div'); n.id = 'info'; n.textContent = note; xs.push(n); $('act').className = ''; $('act').replaceChildren(...xs); if (LIVE && matchMedia('(hover:hover)').matches) i.focus();
     });
     ctl?.abort(); hush(); note = '';
     if (go.out) { $('act').replaceChildren(); return; }
+    if (go.chat) {
+      $('act').replaceChildren(); const c = nextChat(S.at); await chat(S.at); fx(who + '.love+1'); S.time += 20;
+      for (const x of c.steps) if (x.who) { const role = x.who === '나' ? 'user' : 'assistant', z = L.at(-1); if (z?.role === role) z.content += ' ' + x.t; else L.push({ role, content: x.t }); }
+      continue;
+    }
     const t = go.t || '', nm = go.nm || (who === 'hk' && !S.v['hk.name'] && /하경/.test(t)), sc = go.sc || (!S.v[who + '.told'] && ARMY.test(t));
     if (nm || sc) { // 중요한 말은 자유 대화로 흘려보내지 않고 정해진 장면으로 넘긴다
       $('act').replaceChildren(); const id = nm ? '하경이름' : who === 'hk' && !S.v['hk.name'] ? '하경모름' : WHO[who] + '고백'; await scene(id); S.time += 30;
@@ -141,9 +153,10 @@ async function visit(p) {
   const P = PLACES[p]; S.at = p; S.time += 15; head(P.n); show(p, light());
   if (P.a && (S.time < P.a || S.time >= P.b)) { show('crossing', light()); await line({ t: P.closed }); return; }
   // 소문과 약속이 먼저고, 나머지 장면은 한 곳에서 하루에 하나씩만 나온다
-  const can = Object.values(T).filter(s => s.place === p && s.when !== '부름' && !S.seen[s.id] && ok(s.when));
+  const can = Object.values(T).filter(s => s.place === p && !/^(부름|수다)/.test(s.when) && !S.seen[s.id] && ok(s.when));
   const id = (can.find(s => /소문$/.test(s.id)) || can.find(s => /약속$/.test(s.id)) || (S.day < 21 && S.day1[p + S.day] ? null : can[0]))?.id;
   if (id) { await scene(id); S.day1[p + S.day] = 1; S.time += 30; save(); head(P.n); }
+  else if (p === 'snack' && (await chat(p))) S.time += 20;
   else if (P.idle) await line({ t: P.idle });
   if (P.who) await talk(P.who);
 }
@@ -179,4 +192,6 @@ async function title(h = '해문의 열흘', p = '1994년 8월, 입대까지 열
 }
 $('snd').onclick = e => { e.stopPropagation(); sound = !sound; $('snd').ariaPressed = sound; if (!sound) hush(); };
 S = fresh();
-Promise.all([fetch('장면.txt').then(r => r.text()), document.fonts.load('20px G', '해문').catch(() => { })]).then(([t]) => { parse(t); show('platform', 'dusk'); title(); });
+$('mus').onclick = e => { e.stopPropagation(); audio(); music = !music; $('mus').ariaPressed = music; mood(); };
+const ready = PACK ? [PACK.txt] : [fetch('장면.txt').then(r => r.text()), fetch('api/cast').then(r => { LIVE = r.ok; }).catch(() => { })];
+Promise.all([...ready, document.fonts.load('20px G', '해문').catch(() => { })]).then(([t]) => { parse(t); show('platform', 'dusk'); title(); });
