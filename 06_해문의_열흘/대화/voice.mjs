@@ -1,32 +1,43 @@
-// 일레븐랩스 실시간 대화 음성. 글을 받는 대로 보내고, 돌아오는 소리 조각을 바로 넘긴다.
-export function openVoice({ base, key, model, voice, signal, onAudio }) {
-  const url = `${base}/v1/text-to-dialogue/multi-stream-input?model_id=${model}&output_format=pcm_24000&language_code=ko`;
-  const ws = new WebSocket(url, { headers: { 'xi-api-key': key } });
-  const id = 'reply', wait = [];
-  let first = true, chars = 0, flushed = false, settled = false, finish, fail;
-  const done = new Promise((a, b) => { finish = a; fail = b; });
-  done.catch(() => {});
-  const end = err => { if (settled) return; settled = true; err ? fail(err) : finish(); try { ws.close(); } catch {} };
-  const send = o => { const s = JSON.stringify({ context_id: id, ...o }); ws.readyState === 1 ? ws.send(s) : wait.push(s); };
-  ws.onopen = () => { ws.send(JSON.stringify({ context_id: id, voices: [voice] })); wait.splice(0).forEach(s => ws.send(s)); };
-  ws.onmessage = e => {
-    let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.error) return end(new Error(`음성 서버: ${m.message || m.error}`));
-    if (m.audio) onAudio(m.audio);
-    if (m.is_final === true) end();
+// 내 컴퓨터에서 도는 수퍼토닉 3 음성. 대답을 문장으로 끊어, 첫 문장이 끝나는 즉시 소리를 만든다.
+const TAGS = { laughs: '<laugh>', giggles: '<laugh>', sighs: '<sigh>' };
+
+// wav 파일에서 16비트 소리 알맹이만 꺼낸다
+export function readWav(b) {
+  let rate = 44100;
+  for (let p = 12; p + 8 <= b.length;) {
+    const id = b.toString('latin1', p, p + 4), n = b.readUInt32LE(p + 4);
+    if (id === 'fmt ') {
+      rate = b.readUInt32LE(p + 12);
+      if (b.readUInt16LE(p + 10) !== 1 || b.readUInt16LE(p + 22) !== 16) throw new Error('음성 형식이 16비트 한 채널이 아닙니다.');
+    }
+    if (id === 'data') return { rate, pcm: b.subarray(p + 8, Math.min(b.length, p + 8 + n)) };
+    p += 8 + n + (n & 1);
+  }
+  throw new Error('음성 파일을 읽지 못했습니다.');
+}
+
+export function openVoice({ url, voice, speed, steps, signal, onAudio }) {
+  let buf = '', chain = Promise.resolve();
+  const make = text => { // 앞 문장이 끝난 뒤에 다음 문장을 만든다. 순서가 섞이지 않고 컴퓨터도 덜 버겁다.
+    chain = chain.then(async () => {
+      if (signal.aborted) return;
+      let r;
+      try {
+        r = await fetch(`${url}/v1/tts`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice, lang: 'ko', speed, steps, response_format: 'wav' }) });
+      } catch (e) { if (signal.aborted) return; throw new Error('음성 프로그램이 꺼져 있습니다. 글로만 대답합니다.'); }
+      if (!r.ok) throw new Error(`음성 프로그램이 ${r.status} 오류를 냈습니다: ${(await r.text()).slice(0, 160)}`);
+      const { rate, pcm } = readWav(Buffer.from(await r.arrayBuffer()));
+      if (!signal.aborted) onAudio(pcm.toString('base64'), rate);
+    });
+    chain.catch(() => {});
   };
-  ws.onerror = () => end(new Error('음성 서버에 연결하지 못했습니다. 열쇠와 네트워크를 확인하세요.'));
-  ws.onclose = () => end(new Error('음성이 끝나기 전에 연결이 끊겼습니다.'));
-  signal.addEventListener('abort', () => end(), { once: true });
-  const timer = setTimeout(() => end(new Error('음성 서버가 30초 동안 끝내지 못했습니다.')), 30000);
-  done.finally(() => clearTimeout(timer)).catch(() => {});
+  const clean = s => s.replace(/\[(\w+)\]\s*/g, (_, t) => (TAGS[t] ? TAGS[t] + ' ' : '')).trim();
+  const flush = s => { const t = clean(s); if (/[가-힣a-z0-9]/i.test(t.replace(/<\w+>/g, ''))) make(t); };
   return {
-    done,
     say(text) {
-      send({ inputs: [{ text, voice_id: voice, new_turn: first }] }); first = false; chars += text.length;
-      // 기본값은 마흔 자쯤 모일 때까지 기다린다. 첫 문장이 끝나면 바로 만들라고 재촉한다.
-      if (!flushed && chars >= 6 && /[.!?~…]\s*$/.test(text)) { flushed = true; send({ flush: true }); }
+      buf += text;
+      for (let m; (m = /^[\s\S]*?[.!?~…]+["'”’]?(?=\s)/.exec(buf));) { flush(m[0]); buf = buf.slice(m[0].length); }
     },
-    close() { chars ? send({ close_context: true }) : end(); },
+    end() { flush(buf); buf = ''; return chain; },
   };
 }

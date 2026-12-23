@@ -19,21 +19,23 @@ nav{display:flex;flex-wrap:wrap;gap:6px}nav .sp{flex:1}
 </main><script>{
 const $=i=>document.getElementById(i),store={get(k,d){try{return JSON.parse(localStorage[k])??d}catch{return d}},set(k,v){try{localStorage[k]=JSON.stringify(v)}catch{}}};
 const plain=s=>s.replace(/\[[^\]]*\]/g,'');
-let cast=[],cur,log=[],ctl=null,ac=null,at=0,nodes=[];
+let cast=[],cur,log=[],ctl=null,ac=null,vol,at=0,nodes=[];
 const st=store.get('hm.set',{day:14,told:false,snd:true});
 for(let d=14;d<23;d++)$('day').add(new Option(`8월 ${d}일`,d));
 const paint=()=>{$('day').value=st.day;$('told').ariaPressed=st.told;$('snd').ariaPressed=st.snd;store.set('hm.set',st)};
 function hush(){ctl?.abort();ctl=null;nodes.forEach(n=>{try{n.stop()}catch{}});nodes=[];at=0}
-function play(b64){ // 24kHz 16비트 소리 조각을 빈틈없이 이어 붙인다
-  if(!st.snd||!ac)return;const s=atob(b64),n=s.length>>1;if(!n)return;const b=ac.createBuffer(1,n,24000),d=b.getChannelData(0);
+function play(b64,rate){ // 16비트 소리 조각을 빈틈없이 이어 붙인다
+  if(!st.snd||!ac)return;const s=atob(b64),n=s.length>>1;if(!n)return;const b=ac.createBuffer(1,n,rate),d=b.getChannelData(0);
   for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|s.charCodeAt(2*i+1)<<8;d[i]=(v>32767?v-65536:v)/32768}
-  const q=ac.createBufferSource();q.buffer=b;q.connect(ac.destination);at=Math.max(at,ac.currentTime+.04);q.start(at);at+=b.duration;nodes.push(q);q.onended=()=>nodes=nodes.filter(x=>x!==q)}
+  const q=ac.createBufferSource();q.buffer=b;q.connect(vol);at=Math.max(at,ac.currentTime+.04);q.start(at);at+=b.duration;nodes.push(q);q.onended=()=>nodes=nodes.filter(x=>x!==q)}
 function open(id){hush();cur=cast.find(c=>c.id===id);store.set('hm.who',id);log=store.get('hm.log.'+id,[]);
   document.querySelectorAll('#who button').forEach(b=>b.ariaPressed=b.dataset.id===id);
   $('pic').style.backgroundImage=`url(${id}.webp)`;$('pic').ariaLabel=`${cur.place}, ${cur.name}`;$('nm').textContent=cur.name;
   if(!log.length)log=[{role:'assistant',content:cur.hello}];$('me').textContent='';$('say').textContent=plain(log.at(-1).content);
-  $('info').textContent=cur.voice?'':'지금은 글로만 대답합니다. 음성 열쇠를 넣으면 목소리가 나옵니다.'}
-async function send(text){hush();const my=ctl=new AbortController(),me=cur;ac??=new AudioContext();ac.resume();
+  warm();
+  $('info').textContent=cur.voice?'':'음성 프로그램이 꺼져 있어 글로만 대답합니다.'}
+const warm=()=>cur&&fetch('api/warm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:cur.id,day:st.day,told:st.told,history:log.slice(-24)})}).catch(()=>{});
+async function send(text){hush();const my=ctl=new AbortController(),me=cur;if(!ac){ac=new AudioContext();vol=ac.createGain();vol.gain.value=1.8;vol.connect(ac.destination)}ac.resume();
   $('me').textContent='나: '+text;$('say').textContent='...';$('info').textContent='';let got='',err='';
   const history=log.slice(-24);log=[...log,{role:'user',content:text}];
   try{const r=await fetch('api/chat',{method:'POST',signal:my.signal,headers:{'content-type':'application/json'},body:JSON.stringify({who:me.id,text,history,day:st.day,told:st.told,voice:st.snd})});
@@ -43,7 +45,7 @@ async function send(text){hush();const my=ctl=new AbortController(),me=cur;ac??=
       for(const l of ls){if(my!==ctl)return;const m=JSON.parse(l);
         if(m.t==='text'){got+=m.v;$('say').textContent=got.trimStart();$('box').scrollTop=1e6}
         else if(m.t==='expr'){$('pic').dataset.expr=m.v}
-        else if(m.t==='audio')play(m.v);
+        else if(m.t==='audio')play(m.v,m.rate);
         else if(m.t==='err'){err=m.v;$('info').textContent=m.v}
         else if(m.t==='done'&&!err)$('info').textContent=[m.ms.text!=null&&`첫 글자 ${(m.ms.text/1000).toFixed(2)}초`,m.ms.audio!=null&&`첫소리 ${(m.ms.audio/1000).toFixed(2)}초`].filter(Boolean).join(', ')}}
   }catch(e){if(my.signal.aborted&&my!==ctl){}else $('info').textContent=e.message}
