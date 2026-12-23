@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>dbg</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}canvas{width:100vw;height:100vh;display:block}
+@font-face{font-family:Pretendard;src:url(lib/Pretendard-Regular.woff2);font-weight:400}@font-face{font-family:Pretendard;src:url(lib/Pretendard-Bold.woff2);font-weight:700}</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/jsm/"}}</script>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { buildSpace } from './src/space.js';
+import { buildRenderer } from './src/render.js';
+import { buildMaterials, buildSat } from './src/sat.js';
+await document.fonts.load('bold 40px Pretendard','꿀벌'); await document.fonts.load('40px Pretendard','꿀벌');
+const q=new URLSearchParams(location.search); const f=(k,d)=>(q.get(k)||d).split(',').map(Number);
+const scene=new THREE.Scene(); const cam=new THREE.PerspectiveCamera(35,16/9,0.05,3000);
+const RR=buildRenderer(document.getElementById('c')); const space=buildSpace(RR.renderer);
+RR.init(space.scene,space.cam,scene,cam); RR.resize(innerWidth,innerHeight,1);
+const M=buildMaterials(); const sat=buildSat(M); scene.add(sat.root);
+const sunL=new THREE.DirectionalLight(0xfff6ea,f('sunI','5')[0]); scene.add(sunL); scene.add(sunL.target);
+sunL.castShadow=true; sunL.shadow.mapSize.set(4096,4096); const sc=sunL.shadow.camera; sc.left=-12;sc.right=12;sc.top=12;sc.bottom=-12;sc.near=1;sc.far=80; sunL.shadow.bias=-0.0004; sunL.shadow.normalBias=0.02;
+const earthFill=new THREE.DirectionalLight(0x9fc4ff,0.35); scene.add(earthFill);
+function go(q){
+ const f=(k,d)=>(q.get(k)||d).split(',').map(Number);
+ const sun=new THREE.Vector3(...f('sun','0.4,0.8,-0.45')).normalize(), ed=new THREE.Vector3(...f('earth','0,0,-1')).normalize();
+ const p=f('cam','9,3,-12'), l=f('look','0,0,0'); cam.fov=f('fov','35')[0]; cam.position.set(...p); cam.lookAt(...l); cam.updateProjectionMatrix();
+ space.cam.fov=cam.fov; space.cam.updateProjectionMatrix(); space.cam.quaternion.copy(cam.quaternion);
+ space.set(sun,ed,f('dist','6.6')[0],f('spin','2.0')[0]);
+ sunL.position.copy(sun).multiplyScalar(40); earthFill.position.copy(ed).multiplyScalar(40);
+ scene.environment=space.spaceEnv(q.toString());
+ sat.setWing('L',{roll:f('rollL','0')[0],fold:f('fold','0')[0]}); sat.setWing('R',{roll:f('rollR','0')[0],fold:f('fold','0')[0]});
+ sat.setArm(f('armh','0.55,-3.7,-3.3'),f('arml','0.55,-3.7,-30'),f('ring','0.6')[0]); sat.setDish(f('dish','0')[0]);
+ RR.renderer.toneMappingExposure=f('exp','1')[0];
+}
+go(q);
+window.__goto=(s)=>go(new URLSearchParams(s));
+window.__frame=()=>{RR.composer.render();}; window.__frame(); window.__ready=true;
+</script></body></html>

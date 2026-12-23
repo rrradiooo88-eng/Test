@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>뉴 미션</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}canvas{width:100vw;height:100vh;display:block}
+@font-face{font-family:Pretendard;src:url(lib/Pretendard-Regular.woff2);font-weight:400}@font-face{font-family:Pretendard;src:url(lib/Pretendard-Bold.woff2);font-weight:700}</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/jsm/"}}</script>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { buildSpace } from './src/space.js';
+import { buildRenderer } from './src/render.js';
+import { buildMaterials, buildSat } from './src/sat.js';
+await document.fonts.load('bold 40px Pretendard','꿀벌'); await document.fonts.load('40px Pretendard','꿀벌');
+const q=new URLSearchParams(location.search); const f=(k,d)=>(q.get(k)||d).split(',').map(Number);
+const scene=new THREE.Scene(); const cam=new THREE.PerspectiveCamera(35,16/9,0.05,3000);
+const canvas=document.getElementById('c');
+const tmpR=new THREE.WebGLRenderer; tmpR.dispose();
+let R; const bgS={}; 
+const pre=new THREE.WebGLRenderer({canvas});
+const space=buildSpace(pre);
+R=(()=>{pre.dispose(); return null})();
+</script></body></html>
