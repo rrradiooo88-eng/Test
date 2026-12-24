@@ -5,7 +5,7 @@ const here = import.meta.dirname, pub = f => path.join(here, 'public', f), url =
 const src = fs.readFileSync(pub('game.js'), 'utf8') + fs.readFileSync(pub('games.js'), 'utf8');
 const SPEAK = Function(`return {${/const SPEAK = \{(.*?)\};/.exec(src)[1]}}`)(), names = Object.keys(SPEAK).join('|');
 const txt = fs.readdirSync(pub('대본')).sort().map(f => fs.readFileSync(pub('대본/' + f), 'utf8')).join('\n'), jobs = new Map();
-const add = (who, line) => { for (const d of line.includes('{내일}') ? ['내일', '오늘'] : ['']) { const t = line.replaceAll('{내일}', d).replace(/\([^)]*\)/g, '').replace(/^\.\.\./, '').trim(); if (/[가-힣]/.test(t)) jobs.set(SPEAK[who] + t, [SPEAK[who], t]); } };
+const add = (who, line) => { if (/\{(?!내일)/.test(line)) return; for (const d of line.includes('{내일}') ? ['내일', '오늘'] : ['']) { const t = line.replaceAll('{내일}', d).replace(/\([^)]*\)/g, '').replace(/^\.\.\./, '').trim(); if (/[가-힣]/.test(t)) jobs.set(SPEAK[who] + t, [SPEAK[who], t]); } };
 for (const l of txt.split('\n')) { const m = new RegExp(`^\\s*(${names}): (?:\\[\\w+\\] )?(.*)`).exec(l); if (m) for (const t of m[2].split(" // ")) add(m[1], t); }
 // 가게 일에 나오는 말은 games.js 안에 있다
 for (const m of src.matchAll(/\['(손님|세탁소|약국)', '([^']+)'/g)) add(m[1], m[2]);

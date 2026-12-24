@@ -83,6 +83,18 @@ async function chat(req, res, warm) {
   out({ t: 'done', ms }); res.end();
 }
 
+// 채팅판에서 쓴다. 화면이 보낸 글을 그대로 올라마에 넘기고 대답을 흘려보낸다.
+async function plain(req, res) {
+  if (!/^application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415).end(); return; }
+  let b; try { b = await body(req); } catch { res.writeHead(400).end(); return; }
+  const messages = (Array.isArray(b.messages) ? b.messages : []).slice(0, 24).filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: String(m.content).slice(0, 9000) }));
+  if (messages.at(-1)?.role !== 'user') { res.writeHead(400).end(); return; }
+  const stop = new AbortController(); res.on('close', () => stop.abort());
+  try { for await (const t of llm(messages, stop.signal)) { if (!res.headersSent) res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); res.write(t); } }
+  catch (e) { if (!res.headersSent && !res.destroyed) res.writeHead(503); }
+  res.end();
+}
+
 // 정해진 대사를 소리로 만든다. 한 번 만든 것은 기억해 두고 다시 쓴다.
 const said = new Map();
 async function say(req, res) {
@@ -103,6 +115,7 @@ http.createServer(async (req, res) => {
   try {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (req.method === 'POST' && p === '/api/chat') return await chat(req, res);
+    if (req.method === 'POST' && p === '/api/ask') return await plain(req, res);
     if (req.method === 'POST' && p === '/api/warm') return await chat(req, res, true);
     if (req.method === 'POST' && p === '/api/say') return await say(req, res);
     if (p === '/api/cast') {
