@@ -31,5 +31,10 @@ const out = path.join(here, '..', '해문의_열흘.html'); fs.writeFileSync(out
 const web = path.join(here, '.링크판'), where = {}, ks = [...jobs.keys()]; fs.rmSync(web, { recursive: true, force: true }); for (const d of ['pics', 'voice']) fs.mkdirSync(path.join(web, d), { recursive: true });
 for (let i = 0, n = 0; i < ks.length; i += 45, n++) { const part = ks.slice(i, i + 45); part.forEach(k => where[k] = n); fs.writeFileSync(path.join(web, 'voice', n + '.json'), JSON.stringify(Object.fromEntries(part.map(k => [k, voice[k]])))); }
 for (const k of names2) fs.copyFileSync(pub(`그림/${k}.webp`), path.join(web, 'pics', k + '.webp'));
-fs.writeFileSync(path.join(web, 'index.html'), page({ txt, voice: where, pics: Object.fromEntries(names2.map(k => [k, `pics/${k}.webp`])) }));
+const brain = ['characters.mjs', 'parser.mjs'].map(f => fs.readFileSync(path.join(here, f), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')).join('\n');
+const link = page({ txt, voice: where, pics: Object.fromEntries(names2.map(k => [k, `pics/${k}.webp`])) })
+  .replace('<script>window.PACK=', m => `<script>window.BRAIN=(()=>{${safe(brain)}\nreturn{systemPrompt,ReplyParser}})()</script>${m}`)
+  .replace('결말은 네 가지다.', '하고 싶은 말을 직접 써서 인물과 이야기할 수도 있고, 그 대답은 클로드가 만든다. 결말은 네 가지다.');
+if (!link.includes('window.BRAIN=') || !link.includes('클로드가 만든다')) throw Error('링크판에 자유 대화를 넣지 못했다');
+fs.writeFileSync(path.join(web, 'index.html'), link);
 console.log(`목소리 ${jobs.size}개(새로 ${made}개), 그림 ${names2.length}장, 파일 하나판 ${(fs.statSync(out).size / 1e6).toFixed(1)}MB`);
