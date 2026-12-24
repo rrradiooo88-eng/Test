@@ -44,13 +44,21 @@ def shot_eclipse():
     S = sat.build_sat(); sat.set_wing(S, 'L', -1.25); sat.set_wing(S, 'R', -1.25); sat.set_arm(S, (0.9, -3.3, -3.4), (0.9, -3.6, -30), 1.0)
     look(cam, (3.5, 1.2, 15), (1.2, 0.2, -3)); fov(24); sc.view_settings.exposure = 1.6
 def studio(key=600, tgt=(0, 0, 0), size=14):
-    # 디자인 확인용 무대: 어두운 배경, 큰 부드러운 조명
-    w = bpy.data.worlds.new('studio'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.012, 0.013, 0.016, 1)
-    bm = bmesh_floor(size); 
+    # 디자인 확인용 무대: 사진 스튜디오 조명 배경 + 큰 부드러운 조명
+    A = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'brown_photostudio_02', 'brown_photostudio_02.hdr')
+    w = bpy.data.worlds.new('studio'); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes['Background']
+    if os.path.exists(A):
+        env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(A); tcn = nt.nodes.new('ShaderNodeTexCoord'); mpn = nt.nodes.new('ShaderNodeMapping'); mpn.inputs['Rotation'].default_value = (math.pi / 2, 0, 0.6)
+        nt.links.new(tcn.outputs['Generated'], mpn.inputs['Vector']); nt.links.new(mpn.outputs['Vector'], env.inputs['Vector'])
+        # 카메라에는 어두운 배경, 물체에는 스튜디오 빛
+        lp = nt.nodes.new('ShaderNodeLightPath'); mixn = nt.nodes.new('ShaderNodeMix'); mixn.data_type = 'RGBA'; mixn.inputs['B'].default_value = (0.012, 0.013, 0.016, 1)
+        nt.links.new(lp.outputs['Is Camera Ray'], mixn.inputs['Factor']); nt.links.new(env.outputs['Color'], mixn.inputs['A']); nt.links.new(mixn.outputs['Result'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.55
+    else: bg.inputs['Color'].default_value = (0.012, 0.013, 0.016, 1)
+    bm = bmesh_floor(size)
     def area(loc, energy, sz, col=(1, 1, 1)):
         l = bpy.data.lights.new('a', 'AREA'); l.energy = energy; l.size = sz; l.color = col; o = link(bpy.data.objects.new('a', l)); o.location = loc; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = aim_quat(Vector(tgt) - Vector(loc)); return o
     s = size / 14
-    area((-5 * s, 6 * s, -6 * s), key, 6 * s); area((7 * s, 3 * s, -3 * s), key * 0.35, 5 * s); area((2 * s, 5 * s, 7 * s), key * 0.6, 4 * s); area((0, -1 * s, -8 * s), key * 0.12, 8 * s)
+    area((-5 * s, 6 * s, -6 * s), key, 6 * s); area((7 * s, 3 * s, -3 * s), key * 0.25, 5 * s); area((2 * s, 5 * s, 7 * s), key * 0.6, 4 * s)
 def bmesh_floor(size):
     import bmesh as _b
     m, nt, b = new_mat('floor'); b.inputs['Base Color'].default_value = (0.02, 0.022, 0.026, 1); b.inputs['Roughness'].default_value = 0.6

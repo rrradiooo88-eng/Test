@@ -5,12 +5,12 @@ import numpy as np
 from mathutils import Vector, Matrix
 from .common import *
 from .sat import paint_mat, cell_mat, FONT
-from .sat2 import brushed
+from .sat2 import brushed, scan_mat
 
 def build_drone(scale=1.0, arms='hover', lid=0.0):
     root = empty('drone'); root.scale = (scale, scale, scale)
-    white = paint_mat('dwhite', (0.74, 0.74, 0.71), 0.45, lines=0.0, dirt=0.95)
-    metal = brushed('dmetal', (0.42, 0.43, 0.44)); dark = pbr('ddark', (0.03, 0.032, 0.036), 0.8, 0.4); black = pbr('dblack', (0.006, 0.006, 0.008), 0.2, 0.5)
+    white = scan_mat('dwhite', 'blue_metal_plate', (0.8, 0.8, 0.77), 0.45, 0.0, 1.6, 0.85, 0.8, False)
+    metal = scan_mat('dmetal', 'metal_plate_02', (0.5, 0.51, 0.52), 0.4, 1.0, 2.0, 0.7, 0.6, False); dark = pbr('ddark', (0.03, 0.032, 0.036), 0.8, 0.4); black = pbr('dblack', (0.006, 0.006, 0.008), 0.2, 0.5)
     orange = pbr('dorange', (0.75, 0.42, 0.08), 0.0, 0.6); led = emit('dled', (1.0, 0.45, 0.05), 30.0); cells = cell_mat()
     glass = pbr('dglass', (0.01, 0.012, 0.03), 0.0, 0.0, **{'Coat Weight': 1.0, 'Coat Tint': (0.6, 0.45, 1.0, 1), 'Thin Film Thickness': 420.0})
     # 몸

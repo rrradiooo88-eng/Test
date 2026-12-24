@@ -23,6 +23,35 @@ def patch(name, p00, p10, p01, p11, seed, mat, parent, n=48, inset=0.02, amp=1.0
     hh = edge * (0.02 + n1 * 0.06 - n2 * 0.05 - n3 * 0.014) * amp
     return grid_mesh(name, P + hh[..., None] * nr, mat, parent)
 
+import os as _os
+ASSETS = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'assets')
+def scan_mat(name, asset, tint=(1, 1, 1), tint_fac=1.0, metallic=0.0, scale=3.0, rough_mul=1.0, bump=1.0, use_color=True, sheen=0.0, extra_bump=None):
+    # 스캔 재질: 색·거칠기·요철 사진을 상자 투영으로 입힌다
+    m, nt, b = new_mat(name); tc = N(nt, 'ShaderNodeTexCoord'); mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (scale, scale, scale); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    def tex(kind, cs):
+        d = _os.path.join(ASSETS, asset); f = [x for x in _os.listdir(d) if x.startswith(kind + '.')]
+        if not f: return None
+        n = N(nt, 'ShaderNodeTexImage'); n.image = image(_os.path.join(d, f[0]), cs); n.projection = 'BOX'; n.projection_blend = 0.25; nt.links.new(mp.outputs['Vector'], n.inputs['Vector']); return n
+    dif = tex('Diffuse', 'sRGB'); rgh = tex('Rough', 'Non-Color'); nor = tex('nor_gl', 'Non-Color')
+    mx = N(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mx.inputs['Factor'].default_value = 1.0; mx.inputs['B'].default_value = (*tint, 1)
+    if use_color and dif: nt.links.new(dif.outputs['Color'], mx.inputs['A'])
+    else:
+        # 색은 단색으로 두고, 사진의 밝기 변화만 얼룩으로 쓴다
+        bw = N(nt, 'ShaderNodeRGBToBW'); nt.links.new(dif.outputs['Color'], bw.inputs['Color']); mr = N(nt, 'ShaderNodeMapRange'); mr.inputs['To Min'].default_value = 1 - tint_fac; mr.inputs['To Max'].default_value = 1.0; nt.links.new(bw.outputs['Val'], mr.inputs['Value']); nt.links.new(mr.outputs['Result'], mx.inputs['A'])
+    nt.links.new(mx.outputs['Result'], b.inputs['Base Color']); b.inputs['Metallic'].default_value = metallic; b.inputs['Sheen Weight'].default_value = sheen
+    if rgh:
+        rm = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); rm.use_clamp = True; rm.inputs[1].default_value = rough_mul; nt.links.new(rgh.outputs['Color'], rm.inputs[0]); nt.links.new(rm.outputs['Value'], b.inputs['Roughness'])
+    if nor:
+        nm_ = N(nt, 'ShaderNodeNormalMap'); nm_.inputs['Strength'].default_value = bump; nt.links.new(nor.outputs['Color'], nm_.inputs['Color']); last = nm_
+        if extra_bump:
+            # 누빔 무늬: 마름모 박음질
+            wv = N(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE', distance='CHEBYCHEV'); wv.inputs['Scale'].default_value = extra_bump; wv.inputs['Randomness'].default_value = 0.0
+            rot = N(nt, 'ShaderNodeMapping'); rot.inputs['Rotation'].default_value = (0.785, 0.785, 0.785); nt.links.new(tc.outputs['Object'], rot.inputs['Vector']); nt.links.new(rot.outputs['Vector'], wv.inputs['Vector'])
+            mr2 = N(nt, 'ShaderNodeMapRange'); mr2.inputs['From Max'].default_value = 0.18; nt.links.new(wv.outputs['Distance'], mr2.inputs['Value'])
+            bp = N(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.9; bp.inputs['Distance'].default_value = 0.012; nt.links.new(mr2.outputs['Result'], bp.inputs['Height']); nt.links.new(nm_.outputs['Normal'], bp.inputs['Normal']); last = bp
+        nt.links.new(last.outputs['Normal'], b.inputs['Normal'])
+    return m
+
 def fabric_mat(name='fabric', color=(0.8, 0.8, 0.78)):
     m, nt, b = new_mat(name); tc = N(nt, 'ShaderNodeTexCoord')
     b.inputs['Base Color'].default_value = (*color, 1); b.inputs['Roughness'].default_value = 0.85; b.inputs['Sheen Weight'].default_value = 0.4
@@ -113,7 +142,7 @@ def build_sat2(docked=False):
     root = empty('sat'); ext = empty('ext', root)
     golds = [foil_mat('gold0'), foil_mat('gold1', (1.0, 0.58, 0.17), (0.14, 0.4), 30, 0.5), foil_mat('gold2', (1.0, 0.66, 0.24), (0.08, 0.28), 16, 0.6), foil_mat('gold3', (0.95, 0.54, 0.16), (0.18, 0.45), 26, 0.45)]
     M = dict(golds=golds, goldfine=foil_mat('goldfine', (1.0, 0.64, 0.2), (0.1, 0.3), 60, 0.4), metal=pbr('metal', (0.62, 0.64, 0.66), 1.0, 0.36), dark=pbr('darkmetal', (0.03, 0.032, 0.036), 0.9, 0.45), black=pbr('black', (0.008, 0.008, 0.01), 0.2, 0.6),
-             brass=pbr('brass', (0.78, 0.52, 0.2), 1.0, 0.28), white=paint_mat('white'), cells=cell_mat(), brushed=brushed(), fabric=fabric_mat(), strap=pbr('strap', (0.45, 0.45, 0.43), 0.0, 0.8),
+             brass=pbr('brass', (0.78, 0.52, 0.2), 1.0, 0.28), white=paint_mat('white'), cells=cell_mat(), brushed=scan_mat('housing', 'metal_plate_02', (0.62, 0.63, 0.64), 0.35, 1.0, 2.2, 0.75, 0.6, False), fabric=scan_mat('cover', 'terlenka', (0.92, 0.92, 0.9), 0.25, 0.0, 9.0, 1.0, 1.0, False, 0.5, 11.0), strap=pbr('strap', (0.45, 0.45, 0.43), 0.0, 0.8),
              glass=pbr('lensglass', (0.01, 0.012, 0.03), 0.0, 0.0, **{'Coat Weight': 1.0, 'Coat Tint': (0.55, 0.45, 1.0, 1), 'Thin Film Thickness': 380.0}), coat=pbr('iris', (0.002, 0.002, 0.004), 0.5, 0.2),
              ring=emit('ring', (1.0, 0.6, 0.1), 3.0), led=emit('led', (1.0, 0.45, 0.05), 25.0), tape=pbr('tape', (0.5, 0.26, 0.05), 0.9, 0.4))
     # ── 몸체: 팔각 고리 넷을 잇는 금박 조각
