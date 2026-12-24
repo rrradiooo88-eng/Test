@@ -10,7 +10,7 @@ BODY_D = 0.27                # 금속 몸 깊이(z 0 → 0.27)
 BIG = (0.105, -0.004, 0.098) # 큰 렌즈 중심 x, y, 바깥 반지름
 SMALL = (-0.088, -0.010, 0.062)
 PIVOT = (0.0, 0.205)         # 차양 팔 회전축 y, z
-VISOR_Y = 0.248
+VISOR_Y = 0.305
 
 def chamfer_rect(w, h, c):
     x, y = w / 2, h / 2
@@ -89,13 +89,14 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
     h = empty('head2', parent); P = {}
     met, dark, blk = M['housing'], M['dark'], M['black']
     # ── 몸통(금속): 모서리를 크게 딴 팔각 단면
-    body_out = chamfer_rect(0.468, 0.316, 0.075)
+    body_out = chamfer_rect(0.452, 0.306, 0.092)
     P['body'] = prism('body', body_out, 0.0, BODY_D, met, h, 0.004, [(0.0, 1, 1), (BODY_D - 0.02, 1, 1), (BODY_D, 0.97, 0.96)])
     # ── 앞판: 테두리 + 안쪽으로 한 단 내려앉은 면
     bez_out = chamfer_rect(W, H, 0.058); bez_in = chamfer_rect(W - 0.062, H - 0.062, 0.043)
     P['bezel'] = plate('bezel', bez_out, [bez_in], 0.046, met, h, (0, 0, -0.019), bevel=0.0065)
     holes = [] if stage < 2 else [circle_pts(BIG[0], BIG[1], BIG[2] * 0.985), circle_pts(SMALL[0], SMALL[1], SMALL[2] * 0.985), circle_pts(0.004, -0.108, 0.0155, 32)]
     P['face'] = plate('faceplate', chamfer_rect(W - 0.058, H - 0.058, 0.044), holes, 0.012, M['face'], h, (0, 0, -0.03), bevel=0.0015)
+    P['collar'] = prism('collar', chamfer_rect(0.478, 0.318, 0.075), 0.0, 0.022, met, h, 0.003)
     P['back'] = plate('faceback', chamfer_rect(W - 0.06, H - 0.06, 0.04), [], 0.004, blk, h, (0, 0, 0.06))
     # ── 렌즈 둘
     def lens(c, R, name, depth):
@@ -130,9 +131,13 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
         # 모서리 따낸 면의 삼각 홈과 나사(앞쪽 네 귀)
         for sx in (-1, 1):
             for sy in (-1, 1):
-                n = Vector((sx * 0.707, sy * 0.707, 0)); c = Vector((sx * (0.234 - 0.031), sy * (0.148 - 0.031), 0.035))
-                screw(h, met, blk, c + n * 0.003 + Vector((0, 0, 0.002)), -n, 0.006)
-            for z in (0.07, 0.19): screw(h, met, blk, (sx * 0.2345, -0.06, z), (-sx, 0, 0), 0.005)
+                bw, bh, bc = 0.452, 0.306, 0.092
+                n = Vector((sx, sy, 0)).normalized(); t = Vector((sx, -sy, 0)).normalized(); zax = Vector((0, 0, 1))
+                c = Vector((sx * (bw / 2 - bc / 2), sy * (bh / 2 - bc / 2), 0.05))
+                tri = prism('cornernotch', [(-0.02, -0.015), (0.024, 0.0), (-0.02, 0.015)], -0.005, 0.0006, dark, h, 0.0008)
+                tri.location = c; tri.rotation_mode = 'QUATERNION'; tri.rotation_quaternion = Matrix((zax, n.cross(zax), n)).transposed().to_quaternion()
+                screw(h, met, blk, c + n * 0.0002 + zax * -0.006, -n, 0.006)
+            for z in (0.07, 0.19): screw(h, met, blk, (sx * 0.2265, -0.05, z), (-sx, 0, 0), 0.005)
     # ── 흰 누빔 덮개(뒤쪽): 부풀고 끈에 눌린 천
     P['cover'] = build_cover(M, h, stage)
     # ── 차양: 회전축, 팔, 판
@@ -211,7 +216,8 @@ def build_cover(M, h, stage):
         puff = 1 + 0.012 * (1 - strap) - 0.022 * strap - 0.008 * seam_h
         # 당겨진 주름: 끈에서 비스듬히 퍼지는 잔주름
         wr = (fbm(x * 2.2 + z * 2.0 + 7, y * 3 + 3, 4, 11) - 0.5) * 0.055 - np.abs(fbm(x * 5 + z * 4 + 2, y * 5 + 1, 3, 17) - 0.5) * 0.04 + (fbm(x * 14 + 2, y * 14 + z * 9, 3, 23) - 0.5) * 0.008
-        puff = puff + wr * (0.4 + 0.6 * (1 - strap))
+        ang = np.arctan2(y, x); pull = (fbm(ang * 7.0 + 3, z * 1.3 + 2, 3, 31) - 0.5) * 0.05 * np.exp(-np.abs(z - 0.12) / 0.55)
+        puff = puff + wr * (0.4 + 0.6 * (1 - strap)) + pull
     co = co * puff[:, None]
     for v, c in zip(bm.verts, co): v.co = Vector((c[0] * w / 2, c[1] * hh / 2, (z0 + z1) / 2 + c[2] * (z1 - z0) / 2)) + Vector((0, -0.012, 0))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -249,16 +255,16 @@ def build_gimbal(M, h, stage):
     # 갈래(포크): 좌우 판 + 위 다리
     yk = -0.29
     for sx in (-1, 1):
-        out = [(-0.045, 0.085), (0.045, 0.085), (0.045, -0.02), (0.03, -0.062), (-0.03, -0.062), (-0.045, -0.02)]
-        a = plate('yoke_arm', out, [], 0.026, met, h, bevel=0.003); a.location = (sx * 0.094, yk, 0.13); a.rotation_euler = (0, math.pi / 2, 0)
-        turned('tilt_cap', [(0.0, 0.0), (0.04, 0.0), (0.043, 0.004), (0.043, 0.014), (0.03, 0.018), (0.012, 0.018), (0.012, 0.014), (0.0, 0.014)], met, h, (sx * 0.107, yk, 0.13), '-X' if sx < 0 else 'X', bevel=0.0008)
+        out = [(-0.05, 0.085), (0.05, 0.085), (0.05, -0.03), (0.032, -0.075), (-0.032, -0.075), (-0.05, -0.03)]
+        a = plate('yoke_arm', out, [], 0.03, met, h, bevel=0.004); a.location = (sx * 0.098, yk, 0.13); a.rotation_euler = (0, math.pi / 2, 0)
+        turned('tilt_cap', [(0.0, 0.0), (0.04, 0.0), (0.043, 0.004), (0.043, 0.014), (0.03, 0.018), (0.012, 0.018), (0.012, 0.014), (0.0, 0.014)], met, h, (sx * 0.113, yk, 0.13), '-X' if sx < 0 else 'X', bevel=0.0008)
         if stage >= 3:
             for i in range(4):
-                an = math.pi / 4 + i * math.pi / 2; screw(h, met, blk, (sx * 0.1215, yk + 0.034 * math.cos(an), 0.13 + 0.034 * math.sin(an)), (sx, 0, 0), 0.004)
-    box('yoke_bridge', (0.214, 0.03, 0.09), met, h, (0, yk + 0.075, 0.13), bevel=0.004)
+                an = math.pi / 4 + i * math.pi / 2; screw(h, met, blk, (sx * 0.1275, yk + 0.034 * math.cos(an), 0.13 + 0.034 * math.sin(an)), (sx, 0, 0), 0.004)
+    box('yoke_bridge', (0.226, 0.03, 0.1), met, h, (0, yk + 0.075, 0.13), bevel=0.004)
     # 기울임 통(가로 원통)과 그 아래 몸
-    turned('tilt_barrel', [(0.0, -0.08), (0.058, -0.08), (0.058, 0.08), (0.0, 0.08)], met, h, (0, yk, 0.13), 'X', bevel=0.002)
-    box('tilt_block', (0.11, 0.09, 0.1), met, h, (0, yk - 0.06, 0.13), bevel=0.006)
+    turned('tilt_barrel', [(0.0, -0.066), (0.05, -0.066), (0.05, -0.02), (0.056, -0.016), (0.056, 0.016), (0.05, 0.02), (0.05, 0.066), (0.0, 0.066)], met, h, (0, yk, 0.13), 'X', bevel=0.002)
+    box('tilt_block', (0.075, 0.09, 0.085), met, h, (0, yk - 0.06, 0.13), bevel=0.006)
     # 기둥과 바닥 원판(한 단면으로 깎은 부품)
     turned('base', [(0.0, 0.0), (0.066, 0.0), (0.07, -0.008), (0.074, -0.036), (0.088, -0.05), (0.094, -0.058), (0.124, -0.062), (0.128, -0.066), (0.128, -0.08), (0.0, -0.08)], met, h, (0, yk - 0.1, 0.13), 'Y', bevel=0.0015)
     if stage >= 3:

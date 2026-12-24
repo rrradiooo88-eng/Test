@@ -67,13 +67,13 @@ def cells(name='cells'):
     # 태양전지: 판의 로컬 XY에 칸 무늬
     m, nt, b = new_mat(name); tc = N(nt, 'ShaderNodeTexCoord')
     br = N(nt, 'ShaderNodeTexBrick'); br.offset = 0.0; br.inputs['Scale'].default_value = 1.0; br.inputs['Mortar Size'].default_value = 0.0012; br.inputs['Brick Width'].default_value = 0.0705; br.inputs['Row Height'].default_value = 0.0765
-    br.inputs['Color1'].default_value = (0.006, 0.009, 0.03, 1); br.inputs['Color2'].default_value = (0.008, 0.013, 0.042, 1); br.inputs['Mortar'].default_value = (0.3, 0.32, 0.36, 1)
+    br.inputs['Color1'].default_value = (0.004, 0.007, 0.028, 1); br.inputs['Color2'].default_value = (0.006, 0.011, 0.04, 1); br.inputs['Mortar'].default_value = (0.16, 0.17, 0.2, 1)
     mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Location'].default_value = (0.2825, 0.153, 0); nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], br.inputs['Vector'])
     fine = N(nt, 'ShaderNodeTexBrick'); fine.offset = 0.0; fine.inputs['Scale'].default_value = 1.0; fine.inputs['Mortar Size'].default_value = 0.00025; fine.inputs['Brick Width'].default_value = 0.0705 / 3; fine.inputs['Row Height'].default_value = 0.0765 / 2
     fine.inputs['Color1'].default_value = (1, 1, 1, 1); fine.inputs['Color2'].default_value = (1, 1, 1, 1); fine.inputs['Mortar'].default_value = (2.2, 2.2, 2.4, 1); nt.links.new(mp.outputs['Vector'], fine.inputs['Vector'])
     mx = N(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mx.inputs['Factor'].default_value = 1.0; nt.links.new(br.outputs['Color'], mx.inputs['A']); nt.links.new(fine.outputs['Color'], mx.inputs['B']); nt.links.new(mx.outputs['Result'], b.inputs['Base Color'])
-    b.inputs['Metallic'].default_value = 0.6; b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = 0.04
-    rn = _range(nt, _noise(nt, tc, 12, 5).outputs[0], 0.42, 0.62, 0.2, 0.34); nt.links.new(rn.outputs['Result'], b.inputs['Roughness'])
+    b.inputs['Metallic'].default_value = 0.15; b.inputs['Coat Weight'].default_value = 0.5; b.inputs['Coat Roughness'].default_value = 0.12; b.inputs['Specular IOR Level'].default_value = 0.35
+    rn = _range(nt, _noise(nt, tc, 12, 5).outputs[0], 0.42, 0.62, 0.3, 0.45); nt.links.new(rn.outputs['Result'], b.inputs['Roughness'])
     return m
 
 def glass(name='lensglass'):

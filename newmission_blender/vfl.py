@@ -141,9 +141,9 @@ overlay(mode, az, el)
 if mode == 'clay': sheet(mode)
 else:
     # 원본과 같은 각도의 완성 화면
-    d = (math.sin(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el)), -math.cos(math.radians(az)) * math.cos(math.radians(el)))
-    sc.render.resolution_x = 1100; sc.render.resolution_y = 1340; d = (math.sin(math.radians(az)) * math.cos(math.radians(el + 5)), math.sin(math.radians(el + 5)), -math.cos(math.radians(az)) * math.cos(math.radians(el + 5))); set_cam(d, 50.0, 1.02, look_at=ctr + Vector((0, -0.02, -0.04)))
-    cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - (ctr + Vector((0, 0, -0.25)))).length; cd.dof.aperture_fstop = 5.6
+    e2 = el + 7; d = (math.sin(math.radians(az)) * math.cos(math.radians(e2)), math.sin(math.radians(e2)), -math.cos(math.radians(az)) * math.cos(math.radians(e2)))
+    sc.render.resolution_x = 1100; sc.render.resolution_y = 1340; set_cam(d, 42.0, 1.14, look_at=ctr + Vector((0, -0.03, 0.0)))
+    cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - Vector((0.0, 0.0, -0.04))).length; cd.dof.aperture_fstop = 5.6
     render(os.path.join(OUT, f'{what}_s{stage}_beauty.png'), 1100, 1340, int(os.environ.get('SPP', '96')))
     if 'sheet' in sys.argv: sheet(mode, 640, 480, 32)
 print('DONE', round(time.time() - t0, 1))
