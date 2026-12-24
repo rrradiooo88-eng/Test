@@ -73,7 +73,7 @@ const fx = s => s.split(' ').filter(Boolean).forEach(w => { const m = /^([\w.]+)
 // ── 소리
 let ac, vol, nodes = [], at = 0;
 function audio() { if (!ac) { ac = new AudioContext(); vol = ac.createGain(); vol.gain.value = 1.8; vol.connect(ac.destination); } ac.resume(); bgm(); }
-function hush() { try { reader?.stop(); } catch { } nodes.forEach(n => { try { n.stop(); } catch { } }); nodes = []; at = 0; }
+function hush() { turn++; if (uttered) { uttered = null; synthy.cancel(); } Promise.resolve(reader?.stop()).catch(() => { }); nodes.forEach(n => { try { n.stop(); } catch { } }); nodes = []; at = 0; }
 function playBuf(b) { const q = ac.createBufferSource(); q.buffer = b; q.connect(vol); at = Math.max(at, ac.currentTime + .03); q.start(at); at += b.duration; nodes.push(q); q.onended = () => nodes = nodes.filter(x => x !== q); }
 function pcm(b64, rate) { if (!sound || !ac) return; const s = atob(b64), n = s.length >> 1; if (!n) return; const b = ac.createBuffer(1, n, rate), d = b.getChannelData(0); for (let i = 0; i < n; i++) { const v = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; d[i] = (v > 32767 ? v - 65536 : v) / 32768; } playBuf(b); }
 const voiced = new Map(), spoken = t => t.replace(/\([^)]*\)/g, '').replace(/^\.\.\./, '').trim();
@@ -112,6 +112,7 @@ const hash = s => { let h = 7; for (const c of s) h = h * 31 + c.charCodeAt() | 
 let skip = null;
 const next = () => new Promise(r => { skip = r; });
 $('box').onclick = $('pic').onclick = () => skip?.();
+addEventListener('click', () => { if (ac && ac.state !== 'running') ac.resume(); }, true); // 전화나 다른 소리에 끊긴 뒤 다시 잇는다
 addEventListener('keydown', e => { if (skip && !e.repeat && (e.key === 'Enter' || e.key === ' ') && !/INPUT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); skip(); } });
 async function line(l, ahead) {
   l = say(l); ahead = ahead && say(ahead); if (l.who) { const own = { video: '미주', watch: '서희', record: '하경' }[bg.p] || WHO[bg.f.find(x => GIRLS.includes(x))]; if (l.ex || l.who === own || (l.who === '점원' && own === '하경')) paint(l.ex); }
@@ -203,10 +204,26 @@ async function hub(p, here) {
 }
 
 // ── 자유 대화. 내 컴퓨터에서 대화 프로그램을 켠 판과 링크로 연 판에서 나온다
-let ask, reader; // 링크판에서는 클로드가 대답하고 읽는다
+let ask, reader, pressed = false, waiting = false; // 링크판에서는 클로드가 대답하고 읽는다
 if (window.BRAIN && window.claude?.use) {
   claude.use('sample').then(s => { ask = s; LIVE = !!s; }).catch(() => { });
-  claude.use('tts').then(s => { reader = s; }).catch(() => { });
+  claude.use('tts').then(t => { reader = t; t?.onSound?.(e => { if (e.on) pressed = true; waiting = e.drawn && !e.on && !pressed; }); }).catch(() => { });
+}
+const synthy = window.speechSynthesis; let uttered = null, turn = 0, muted = false; synthy?.getVoices();
+const TONE = { mj: [1.12, 1.12], sh: [1, .95], hk: [1.06, 1.03] }; // 높이, 빠르기
+function unlock() { if (!ask || reader && !waiting || !synthy || !sound) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; synthy.speak(u); } // 아이폰은 손으로 누른 순간에 한 번 불러 두어야 나중에 소리가 난다
+function device(who, t) {
+  if (!synthy) { note('이 화면에서는 대답을 소리로 읽을 수 없습니다.'); return; }
+  const ko = synthy.getVoices().filter(v => /^ko/i.test(v.lang)), u = uttered = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; [u.pitch, u.rate] = TONE[who];
+  const v = ko.find(v => /yuna|유나|google|sunhi|heami/i.test(v.name)) || ko.find(v => !/eddy|flo|grand|reed|rocko|sandy|shelley/i.test(v.name)) || ko[0]; if (v) u.voice = v;
+  u.onend = () => { if (uttered === u) uttered = null; };
+  u.onerror = e => { if (uttered !== u) return; uttered = null; if (!/interrupted|canceled/.test(e.error)) note(`대답을 소리로 읽지 못했습니다. (${e.error})`); }; synthy.resume(); synthy.speak(u);
+}
+function readOut(who, t) {
+  if (!sound || muted) return; const my = ++turn; if (!reader) return device(who, t);
+  // 클로드 목소리가 먼저다. 읽어 주기 단추를 아직 안 눌렀거나 읽기에 실패했을 때만 기기 목소리로 읽는다
+  if (waiting) return device(who, t);
+  reader.speak(t, { voice: { mj: 'glassy', sh: 'airy', hk: 'buttery' }[who], language: 'ko' }).catch(e => { if (e?.code === 'not_granted' || e?.reason === 'viewer_stopped') muted = true; else if (e?.code !== 'stopped' && my === turn) device(who, t); });
 }
 async function askWeb(who, nm, st, L, t, signal) {
   text(nm, '...'); let face, last = '';
@@ -214,7 +231,7 @@ async function askWeb(who, nm, st, L, t, signal) {
   const say = [...L.slice(-16), { role: 'user', content: t }].map(m => ({ role: m.role, content: m.content })); say[0].content = BRAIN.systemPrompt(who, st) + '\n\n여기부터 상대가 하는 말이다.\n\n' + say[0].content;
   const r = await ask(say, { signal, cache: false, modelTier: 'default', onText: m => { if (!signal.aborted) read(m.text); } });
   if (signal.aborted) return ''; read(r.text);
-  if (sound && last) reader?.speak(last, { voice: { mj: 'glassy', sh: 'airy', hk: 'buttery' }[who], language: 'ko' }).catch(() => { });
+  if (last) try { readOut(who, last); } catch { } // 소리가 막혀도 대답은 남는다
   return last;
 }
 function webErr(e) {
@@ -227,7 +244,7 @@ async function talk(who) {
   for (let i = 0; i < 12; i++) {
     const t = await new Promise(r => {
       const f = el('form'), x = el('input'), b = el('button', '말한다'), out = el('button', '그만 이야기한다'); out.type = 'button'; x.maxLength = 200; x.placeholder = '하고 싶은 말을 쓴다'; x.setAttribute('aria-label', '할 말'); x.autocomplete = 'off'; f.append(x, b);
-      f.onsubmit = e => { e.preventDefault(); if (x.value.trim()) { audio(); r(x.value.trim()); } }; out.onclick = () => r(''); $('act').className = ''; $('act').replaceChildren(f, out); if (matchMedia('(hover:hover)').matches) x.focus();
+      f.onsubmit = e => { e.preventDefault(); if (x.value.trim()) { audio(); unlock(); r(x.value.trim()); } }; out.onclick = () => r(''); $('act').className = ''; $('act').replaceChildren(f, out); if (matchMedia('(hover:hover)').matches) x.focus();
     });
     ctl?.abort(); hush(); $('act').replaceChildren(); if (!t) return;
     ctl = new AbortController(); text('나', t); let got = '', err = '';
@@ -294,7 +311,7 @@ async function title(h = '', ps = ['1994년 8월, 입대까지 아홉 밤'], tal
   c.replaceChildren(...kids); const old = store.get(KEY), v = await menu([...(old ? [['이어서 한다', 1]] : []), ['처음부터 한다', 0]]); S = v ? old : fresh(); await play();
 }
 const toggle = (id, fn) => { $(id).onclick = e => { e.stopPropagation(); audio(); $(id).ariaPressed = fn(); }; };
-toggle('snd', () => { sound = !sound; if (!sound) hush(); return sound; });
+toggle('snd', () => { sound = !sound; muted = false; if (!sound) hush(); return sound; });
 toggle('mus', () => { music = !music; mood(); return music; });
 toggle('aut', () => { auto = !auto; if (auto) skip?.(); return auto; });
 $('fst').onclick = e => { e.stopPropagation(); setFast(!fast); };
