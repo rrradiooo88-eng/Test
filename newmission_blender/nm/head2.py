@@ -5,12 +5,12 @@ import numpy as np
 from mathutils import Vector, Matrix
 from .common import *
 
-W, H = 0.50, 0.34            # 앞판 바깥
+W, H = 0.54, 0.375           # 앞판 바깥
 BODY_D = 0.27                # 금속 몸 깊이(z 0 → 0.27)
-BIG = (0.105, -0.004, 0.098) # 큰 렌즈 중심 x, y, 바깥 반지름
-SMALL = (-0.088, -0.010, 0.062)
+BIG = (0.114, -0.004, 0.108) # 큰 렌즈 중심 x, y, 바깥 반지름
+SMALL = (-0.098, -0.012, 0.069)
 PIVOT = (0.0, 0.205)         # 차양 팔 회전축 y, z
-VISOR_Y = 0.305
+VISOR_Y = 0.335
 
 def chamfer_rect(w, h, c):
     x, y = w / 2, h / 2
@@ -89,14 +89,14 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
     h = empty('head2', parent); P = {}
     met, dark, blk = M['housing'], M['dark'], M['black']
     # ── 몸통(금속): 모서리를 크게 딴 팔각 단면
-    body_out = chamfer_rect(0.452, 0.306, 0.092)
+    body_out = chamfer_rect(0.486, 0.336, 0.1)
     P['body'] = prism('body', body_out, 0.0, BODY_D, met, h, 0.004, [(0.0, 1, 1), (BODY_D - 0.02, 1, 1), (BODY_D, 0.97, 0.96)])
     # ── 앞판: 테두리 + 안쪽으로 한 단 내려앉은 면
     bez_out = chamfer_rect(W, H, 0.058); bez_in = chamfer_rect(W - 0.062, H - 0.062, 0.043)
     P['bezel'] = plate('bezel', bez_out, [bez_in], 0.046, met, h, (0, 0, -0.019), bevel=0.0065)
-    holes = [] if stage < 2 else [circle_pts(BIG[0], BIG[1], BIG[2] * 0.985), circle_pts(SMALL[0], SMALL[1], SMALL[2] * 0.985), circle_pts(0.004, -0.108, 0.0155, 32)]
+    holes = [] if stage < 2 else [circle_pts(BIG[0], BIG[1], BIG[2] * 0.985), circle_pts(SMALL[0], SMALL[1], SMALL[2] * 0.985), circle_pts(0.006, -0.122, 0.0155, 32)]
     P['face'] = plate('faceplate', chamfer_rect(W - 0.058, H - 0.058, 0.044), holes, 0.012, M['face'], h, (0, 0, -0.03), bevel=0.0015)
-    P['collar'] = prism('collar', chamfer_rect(0.478, 0.318, 0.075), 0.0, 0.022, met, h, 0.003)
+    P['collar'] = prism('collar', chamfer_rect(0.514, 0.35, 0.082), 0.0, 0.022, met, h, 0.003)
     P['back'] = plate('faceback', chamfer_rect(W - 0.06, H - 0.06, 0.04), [], 0.004, blk, h, (0, 0, 0.06))
     # ── 렌즈 둘
     def lens(c, R, name, depth):
@@ -113,6 +113,7 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
         # 유리알 셋: 앞알은 볼록, 뒤로 갈수록 작다
         for i, (rr, zz, bulge) in enumerate(((0.80, 0.004, 0.26), (0.62, 0.03, 0.2), (0.46, 0.06, 0.3))):
             e = sphere(name + '_glass%d' % i, R * rr, M['glass'], g, (0, 0, zz), (1, 1, bulge), 48)
+        for (rr, zz) in ((0.74, 0.018), (0.56, 0.046)): torus(name + '_retainer', R * rr, R * 0.022, M['polished'], g, (0, 0, zz), seg=64, rseg=8)
         cyl(name + '_iris', R * 0.34, R * 0.34, 0.002, M['iris'], g, loc=(0, 0, -z - 0.004), axis='Z', seg=7)
         return g
     P['lensB'] = lens(BIG, BIG[2], 'lensB', 0.12); P['lensS'] = lens(SMALL, SMALL[2], 'lensS', 0.09)
@@ -121,17 +122,17 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
         P['ring'] = torus('ringlight', BIG[2] * 1.075, 0.0028, M['ring'], h, (BIG[0], BIG[1], -0.0375), seg=96, rseg=8)
         turned('ringseat', [(BIG[2] * 1.04, 0.0), (BIG[2] * 1.04, 0.004), (BIG[2] * 1.11, 0.004), (BIG[2] * 1.11, 0.0)], met, h, (BIG[0], BIG[1], -0.036), bevel=0.0005)
         # 주황 불빛, 아래 감지기
-        turned('ledseat', [(0.0, 0.002), (0.011, 0.002), (0.013, 0.0), (0.0, 0.0)], dark, h, (0.012, 0.1, -0.036))
-        sphere('led', 0.0085, M['led'], h, (0.012, 0.1, -0.0375), (1, 1, 0.5))
-        turned('sensor', [(0.0, -0.01), (0.0085, -0.01), (0.0085, 0.001), (0.0125, 0.001), (0.0155, 0.004), (0.0155, -0.004)], dark, h, (0.004, -0.108, -0.036))
-        sphere('sensorglass', 0.0085, M['glass'], h, (0.004, -0.108, -0.037), (1, 1, 0.35))
+        turned('ledseat', [(0.0, 0.002), (0.011, 0.002), (0.013, 0.0), (0.0, 0.0)], dark, h, (0.012, 0.118, -0.036))
+        sphere('led', 0.0085, M['led'], h, (0.012, 0.118, -0.0375), (1, 1, 0.5))
+        turned('sensor', [(0.0, -0.01), (0.0085, -0.01), (0.0085, 0.001), (0.0125, 0.001), (0.0155, 0.004), (0.0155, -0.004)], dark, h, (0.006, -0.122, -0.036))
+        sphere('sensorglass', 0.0085, M['glass'], h, (0.006, -0.122, -0.037), (1, 1, 0.35))
     if stage >= 3:
-        for (x, y) in ((0.196, 0.118), (-0.196, 0.118), (0.196, -0.118), (-0.196, -0.118), (0.21, 0.0), (-0.21, 0.0), (0.06, 0.13), (-0.09, 0.13), (0.07, -0.13), (-0.1, -0.13)):
+        for (x, y) in ((0.212, 0.132), (-0.212, 0.132), (0.212, -0.132), (-0.212, -0.132), (0.228, 0.0), (-0.228, 0.0), (0.06, 0.146), (-0.09, 0.146), (0.07, -0.146), (-0.1, -0.146)):
             screw(h, met, blk, (x, y, -0.0365))
         # 모서리 따낸 면의 삼각 홈과 나사(앞쪽 네 귀)
         for sx in (-1, 1):
             for sy in (-1, 1):
-                bw, bh, bc = 0.452, 0.306, 0.092
+                bw, bh, bc = 0.486, 0.336, 0.1
                 n = Vector((sx, sy, 0)).normalized(); t = Vector((sx, -sy, 0)).normalized(); zax = Vector((0, 0, 1))
                 c = Vector((sx * (bw / 2 - bc / 2), sy * (bh / 2 - bc / 2), 0.05))
                 tri = prism('cornernotch', [(-0.02, -0.015), (0.024, 0.0), (-0.02, 0.015)], -0.005, 0.0006, dark, h, 0.0008)
@@ -143,27 +144,27 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
     # ── 차양: 회전축, 팔, 판
     piv = empty('visor_pivot', h, (0, PIVOT[0], PIVOT[1])); piv.rotation_euler = (visor_angle, 0, 0); P['visor'] = piv
     for sx in (-1, 1):
-        x0 = sx * 0.236
+        x0 = sx * 0.245
         # 몸에 붙은 축 받침(선반 부품)
         turned('pivot_base', [(0.0, 0.0), (0.078, 0.0), (0.078, 0.012), (0.07, 0.017), (0.07, 0.026), (0.0, 0.026)], met, h, (x0, PIVOT[0], PIVOT[1]), '-X' if sx < 0 else 'X', bevel=0.0012)
-        turned('pivot_cap', [(0.0, 0.0), (0.06, 0.0), (0.063, 0.005), (0.063, 0.016), (0.042, 0.021), (0.042, 0.028), (0.02, 0.028), (0.02, 0.022), (0.0, 0.022)], M['polished'] if stage >= 2 else met, piv, (sx * 0.276, 0, 0), '-X' if sx < 0 else 'X', bevel=0.0008)
+        turned('pivot_cap', [(0.0, 0.0), (0.06, 0.0), (0.063, 0.005), (0.063, 0.016), (0.042, 0.021), (0.042, 0.028), (0.02, 0.028), (0.02, 0.022), (0.0, 0.022)], M['polished'] if stage >= 2 else met, piv, (sx * 0.287, 0, 0), '-X' if sx < 0 else 'X', bevel=0.0008)
         if stage >= 3:
             for i in range(6):
-                a = i * math.pi / 3; screw(piv, met, blk, (sx * 0.2975, 0.052 * math.cos(a), 0.052 * math.sin(a)), (sx, 0, 0), 0.0042)
+                a = i * math.pi / 3; screw(piv, met, blk, (sx * 0.3085, 0.052 * math.cos(a), 0.052 * math.sin(a)), (sx, 0, 0), 0.0042)
         # 팔: 긴 구멍이 난 납작한 막대(회전축 → 차양 뒤 모서리)
         a0 = Vector((0, 0.0, 0.0)); a1 = Vector((0, VISOR_Y - PIVOT[0] - 0.012, -0.152)); L = (a1 - a0).length; ang = math.atan2(a1.z, a1.y)
         out = stadium(L, 0.037); slot = [] if stage < 2 else [stadium(L * 0.36, 0.0075)]
         arm = plate('visor_arm', out, slot, 0.02, met, piv, bevel=0.003)
-        arm.location = (sx * 0.268, a1.y / 2, a1.z / 2); arm.rotation_euler = (ang, math.pi / 2, math.pi / 2); arm.rotation_mode = 'ZYX'
+        arm.location = (sx * 0.279, a1.y / 2, a1.z / 2); arm.rotation_euler = (ang, math.pi / 2, math.pi / 2); arm.rotation_mode = 'ZYX'
         arm.rotation_euler = (0, 0, 0); arm.rotation_mode = 'QUATERNION'
         # 판의 긴 축(로컬 X)을 팔 방향으로, 두께(로컬 Z)를 좌우(X)로
         xa = (a1 - a0).normalized(); za = Vector((sx, 0, 0)); ya = za.cross(xa)
         arm.rotation_quaternion = Matrix((xa, ya, za)).transposed().to_quaternion()
-        turned('arm_hinge', [(0.0, 0.0), (0.028, 0.0), (0.03, 0.004), (0.03, 0.026), (0.016, 0.029), (0.0, 0.029)], M['polished'] if stage >= 2 else met, piv, (sx * 0.262, a1.y, a1.z), '-X' if sx < 0 else 'X', bevel=0.0006)
+        turned('arm_hinge', [(0.0, 0.0), (0.028, 0.0), (0.03, 0.004), (0.03, 0.026), (0.016, 0.029), (0.0, 0.029)], M['polished'] if stage >= 2 else met, piv, (sx * 0.273, a1.y, a1.z), '-X' if sx < 0 else 'X', bevel=0.0006)
         if stage >= 2:
             # 앞쪽 가는 받침대 둘(나사산 난 봉)
             for k, (dz, dx) in enumerate(((-0.4, 0.0), (-0.375, 0.012))):
-                p0 = Vector((sx * (0.268 + dx), a1.y - 0.006, dz)); p1 = Vector((sx * (0.243), 0.085 - PIVOT[0], dz + 0.215))
+                p0 = Vector((sx * (0.279 + dx), a1.y - 0.006, dz)); p1 = Vector((sx * (0.254), 0.085 - PIVOT[0], dz + 0.215))
                 tube('strut', p0, p1, 0.0042, M['polished'], piv, seg=12)
                 if k == 0:
                     cu = bpy.data.curves.new('thread', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.0011; sp = cu.splines.new('POLY'); n = 260; sp.points.add(n - 1)
@@ -172,7 +173,7 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
                         t = i / (n - 1); a = t * 2 * math.pi * 34; c = p0 + d * (0.12 + 0.76 * t) + (ux * math.cos(a) + uy * math.sin(a)) * 0.0052; sp.points[i].co = (c.x, c.y, c.z, 1)
                     o = bpy.data.objects.new('thread', cu); link(o, piv); cu.materials.append(M['polished'])
     # 차양 판: 앞 모서리를 딴 틀 + 윗면 태양전지 + 아랫면 금박
-    vy = VISOR_Y - PIVOT[0]; vz0, vz1 = -0.55, -0.135; vw = 0.60; vd = vz1 - vz0; zc = (vz0 + vz1) / 2
+    vy = VISOR_Y - PIVOT[0]; vz0, vz1 = -0.55, -0.135; vw = 0.625; vd = vz1 - vz0; zc = (vz0 + vz1) / 2
     vo = [(-vw / 2, -vd / 2 + 0.06), (-vw / 2 + 0.06, -vd / 2), (vw / 2 - 0.06, -vd / 2), (vw / 2, -vd / 2 + 0.06), (vw / 2, vd / 2 - 0.018), (vw / 2 - 0.018, vd / 2), (-vw / 2 + 0.018, vd / 2), (-vw / 2, vd / 2 - 0.018)]
     vi = [(p[0] * (1 - 0.052 / (vw / 2) * (1 if abs(p[0]) > 0.2 else 1)), p[1] * (1 - 0.052 / (vd / 2))) for p in vo]
     vi = [(x * 0.915, y * 0.86) for (x, y) in vo]
@@ -199,7 +200,7 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
 
 def build_cover(M, h, stage):
     # 상자를 잘게 나눠 모서리를 둥글리고, 끈 자리는 눌리고 그 사이는 부푼 모양으로
-    z0, z1 = 0.235, 0.71; w, hh = 0.535, 0.395
+    z0, z1 = 0.235, 0.72; w, hh = 0.565, 0.42
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=47 if stage >= 2 else 9, use_grid_fill=True)
     for v in bm.verts:

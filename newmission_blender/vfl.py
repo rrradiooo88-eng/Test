@@ -8,7 +8,7 @@ from mathutils import Vector
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from nm.common import *
-from nm import head2, mats
+from nm import head2, drone2, mats
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out', 'vfl'); os.makedirs(OUT, exist_ok=True)
 what, stage, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]; FIT = 'fit' in sys.argv
@@ -17,8 +17,10 @@ sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_denoising =
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'None'
 cd = bpy.data.cameras.new('cam'); cam = link(bpy.data.objects.new('cam', cd)); sc.camera = cam; cd.clip_start = 0.01; cd.clip_end = 100
 
-M = mats.head_materials()
-A = head2.build_head2(M, None, 0.0, stage)
+if what == 'head':
+    M = mats.head_materials(); A = head2.build_head2(M, None, 0.0, stage)
+else:
+    M = mats.drone_materials(); A = drone2.build_drone2(M, stage)
 meshes = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE')]
 bpy.context.view_layer.update()
 mn = Vector((1e9,) * 3); mx = Vector((-1e9,) * 3)
@@ -50,7 +52,7 @@ def studio(world=(0.17, 0.19, 0.22), strength=0.85):
     area(-42, 40, 2.6, 1.4, 42 * 9, (1.0, 0.97, 0.92)); area(55, 22, 2.8, 2.2, 18 * 9, (0.86, 0.92, 1.0)); area(-155, 38, 2.6, 1.6, 28 * 9, (0.98, 0.99, 1.0))
 if mode == 'clay': studio()
 BACK = None
-if mode != 'clay': BACK = mats.product_studio(sc, ctr, rad, 0.0, mn.y)
+if mode != 'clay': BACK = mats.product_studio(sc, ctr, rad, 0.0, mn.y - (0.0 if what == 'head' else rad * 0.25))
 
 def set_cam(d, lens=85.0, margin=1.25, ortho=False, look_at=None, r=None):
     d = Vector(d).normalized(); r = r or rad; c = look_at or ctr
@@ -77,15 +79,17 @@ def sheet(tag, tw=640, th=480, spp=24):
     for i in range(6): os.remove(os.path.join(OUT, f'_t{i}.png'))
 
 # ── 원본 그림과 윤곽 비교
-REF = os.path.join(HERE, 'ref', 'head_L.png')
+REF = os.path.join(HERE, 'ref', what + '_L.png')
 def ref_mask():
     im = Image.open(REF).convert('RGB'); a = np.asarray(im).astype(np.float32); Hh, Ww = a.shape[:2]
     # 배경: 위에서 아래로 변하는 어두운 회청색. 가장자리 띠에서 행마다 추정
-    edge = np.concatenate([a[:, :12], a[:, -12:]], 1).mean(1)          # (H,3)
+    edge = (np.concatenate([a[:, :12], a[:, -12:]], 1).mean(1) if what == 'head' else a[:, -14:].mean(1))          # (H,3)
     lum = a.mean(2); bl = edge.mean(1)[:, None]
     diff = np.abs(a - edge[:, None, :]).sum(2)
     # 물체: 배경과 색이 다른 곳. 다만 맨 아래 띠에서는 배경보다 밝은 곳만(바닥 그림자 제외)
-    m = diff > 34; cut = int(Hh * 0.9); m[cut:] = (lum[cut:] - bl[cut:]) > 14
+    m = diff > 34; cut = int(Hh * 0.9)
+    if what == 'head': m[cut:] = (lum[cut:] - bl[cut:]) > 14
+    else: m = diff > 46; m[:, :int(Ww * 0.03)] = False; m[int(Hh * 0.86):, :int(Ww * 0.33)] = False
     m = ndimage.binary_opening(m, iterations=1); m = ndimage.binary_closing(m, iterations=4); m = ndimage.binary_fill_holes(m)
     lab, n = ndimage.label(m); sizes = ndimage.sum(m, lab, range(1, n + 1)); m = lab == (1 + int(np.argmax(sizes)))
     return im, ndimage.binary_fill_holes(m)
@@ -105,7 +109,7 @@ def silhouette(az, el, w=320, h=390):
 def fit():
     im, rm = ref_mask(); small = np.asarray(Image.fromarray((rm * 255).astype(np.uint8)).resize((320, 390))) > 127; tb = bbox(small)
     best = None
-    grid = [(az, el) for az in (-40, -34, -28, -22, -16) for el in (8, 13, 18)]
+    grid = [(az, el) for az in ((-40, -34, -28, -22, -16) if what == 'head' else (26, 33, 40, 47)) for el in ((8, 13, 18) if what == 'head' else (2, 8, 14))]
     for az, el in grid:
         s, _ = align(silhouette(az, el), small.shape, tb); iou = (s & small).sum() / (s | small).sum()
         if best is None or iou > best[0]: best = (iou, az, el)
@@ -141,9 +145,9 @@ overlay(mode, az, el)
 if mode == 'clay': sheet(mode)
 else:
     # 원본과 같은 각도의 완성 화면
-    e2 = el + 7; d = (math.sin(math.radians(az)) * math.cos(math.radians(e2)), math.sin(math.radians(e2)), -math.cos(math.radians(az)) * math.cos(math.radians(e2)))
-    sc.render.resolution_x = 1100; sc.render.resolution_y = 1340; set_cam(d, 42.0, 1.14, look_at=ctr + Vector((0, -0.03, 0.0)))
-    cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - Vector((0.0, 0.0, -0.04))).length; cd.dof.aperture_fstop = 5.6
+    e2 = el + (7 if what == 'head' else 3); d = (math.sin(math.radians(az)) * math.cos(math.radians(e2)), math.sin(math.radians(e2)), -math.cos(math.radians(az)) * math.cos(math.radians(e2)))
+    sc.render.resolution_x = 1100; sc.render.resolution_y = 1340; set_cam(d, 42.0 if what == 'head' else 55.0, 1.14, look_at=ctr + Vector((0, -0.03, 0.0)))
+    cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - (Vector((0.0, 0.0, -0.04)) if what == 'head' else Vector((0, 0, -0.45)))).length; cd.dof.aperture_fstop = 5.6
     render(os.path.join(OUT, f'{what}_s{stage}_beauty.png'), 1100, 1340, int(os.environ.get('SPP', '96')))
     if 'sheet' in sys.argv: sheet(mode, 640, 480, 32)
 print('DONE', round(time.time() - t0, 1))
