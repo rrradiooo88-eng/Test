@@ -231,7 +231,7 @@ def set_head(S, pos, lookat, visor=0.5, ring=1.0, pole=(0, 0.3, 1)):
     S['parts'] = []; P = S['parts']; M = S['M']; arm = S['boom']
     B = BOOM_BASE + Vector((0, 0.12, 0)); head_pos = Vector(pos); f = (Vector(lookat) - head_pos).normalized()
     hq = aim_quat(f); W = head_pos + hq @ Vector((0, -0.55, 0.05))     # 짐벌 발 자리
-    L1 = L2 = 1.0; d = W - B; dl = min(d.length, L1 + L2 - 0.02); dn = d.normalized(); W2 = B + dn * dl
+    L1 = L2 = 1.5; d = W - B; dl = min(d.length, L1 + L2 - 0.02); dn = d.normalized(); W2 = B + dn * dl
     a = (L1 * L1 - L2 * L2 + dl * dl) / (2 * dl); hh = math.sqrt(max(L1 * L1 - a * a, 0)); pv = Vector(pole); pv = (pv - dn * pv.dot(dn)).normalized(); E = B + dn * a + pv * hh
     for (p, q) in ((B, E), (E, W2)):
         dd = (q - p).normalized()
