@@ -74,6 +74,25 @@ def shot_d_body_close():
     sd = (-0.55, 0.5, -0.67); space.build_space(sd, (0.35, -0.15, 0.92), spin=SPIN + 3.14)
     S = sat2.build_sat2(); sat2.set_blades(S, 0.0, (0.5, 0.5, 0.5, 0.5)); sat2.set_head(S, (0.0, 3.0, -1.9), (-3.0, 3.2, -9.0), 0.5, 1.0)
     look(cam, (-3.6, 2.4, -6.4), (0.0, 1.1, -1.2)); fov(34); sc.view_settings.exposure = -0.4
+def shot_proof_tree():
+    # 스캔 에셋 시험: 실제 나무 모델 + 과일 + 창으로 드는 금빛
+    A = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
+    bpy.ops.import_scene.gltf(filepath=os.path.join(A, 'tree_small_02', 'tree_small_02.gltf'))
+    objs = [o for o in bpy.context.selected_objects]; import mathutils
+    mn = mathutils.Vector((1e9,) * 3); mx = mathutils.Vector((-1e9,) * 3)
+    for o in objs:
+        if o.type == 'MESH':
+            for c in o.bound_box:
+                w = o.matrix_world @ mathutils.Vector(c); mn = mathutils.Vector(map(min, mn, w)); mx = mathutils.Vector(map(max, mx, w))
+    print('TREE_BOUNDS', mn, mx)
+    w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes['Background']
+    env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(os.path.join(A, 'brown_photostudio_02', 'brown_photostudio_02.hdr')); nt.links.new(env.outputs['Color'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.12
+    sl = bpy.data.lights.new('gold', 'SPOT'); sl.energy = 9000; sl.color = (1.0, 0.72, 0.38); sl.spot_size = 0.7; sl.spot_blend = 0.5; sl.shadow_soft_size = 0.05
+    so = link(bpy.data.objects.new('gold', sl)); ctr = (mn + mx) / 2; top = mathutils.Vector((ctr.x, ctr.y, mx.z))
+    so.location = ctr + mathutils.Vector((-3.0, -4.0, 2.0)); so.rotation_mode = 'QUATERNION'; so.rotation_quaternion = (top - mathutils.Vector((0, 0, (mx.z - mn.z) * 0.3)) - so.location).to_track_quat('-Z', 'Y')
+    tgt = mathutils.Vector((ctr.x, ctr.y, mn.z + (mx.z - mn.z) * 0.72)); cp = tgt + mathutils.Vector((0.9, -1.6, 0.15)) * ((mx.z - mn.z) / 3.0)
+    cam.location = cp; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (tgt - cp).to_track_quat('-Z', 'Z'); fov(26); sc.view_settings.exposure = 0.3
+    cd.dof.use_dof = True; cd.dof.focus_distance = (tgt - cp).length; cd.dof.aperture_fstop = 2.8
 SPIN = float(os.environ.get('SPIN', '2.35'))
 globals()['shot_' + name]()
 sc.render.filepath = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', name + '.png')
