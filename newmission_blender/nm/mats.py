@@ -115,8 +115,8 @@ def paint_white(name='paint', base=(0.52, 0.52, 0.5), chip=0.5):
 
 def drone_materials():
     return dict(paint=paint_white(), metal=metal('dmetal', (0.3, 0.302, 0.306), (0.3, 0.52), 0.7, 0.5, scan_scale=2.0, ao_dist=0.05), polished=metal('dpolished', (0.45, 0.452, 0.458), (0.14, 0.3), 0.6, 0.3, scan_scale=2.0, bump=0.15, ao_dist=0.03),
-        dark=metal('ddark', (0.05, 0.052, 0.056), (0.35, 0.55), 0.5, 0.6, scan_scale=2.0, bump=0.2, ao_dist=0.05), black=pbr('dblack', (0.01, 0.01, 0.012), 0.3, 0.5), groove=pbr('groove', (0.03, 0.028, 0.026), 0.4, 0.6),
-        barrel=barrel('dbarrel'), glass=glass('dglass'), iris=pbr('diris', (0.003, 0.003, 0.004), 0.6, 0.25), led=emit('dled', (1.0, 0.45, 0.06), 22.0), glow=emit('dglow', (1.0, 0.4, 0.08), 6.0),
+        dark=metal('ddark', (0.05, 0.052, 0.056), (0.35, 0.55), 0.5, 0.6, scan_scale=2.0, bump=0.2, ao_dist=0.05), black=pbr('dblack', (0.01, 0.01, 0.012), 0.3, 0.5), groove=pbr('groove', (0.012, 0.011, 0.01), 0.4, 0.7),
+        barrel=barrel('dbarrel'), glass=glass('dglass'), iris=pbr('diris', (0.003, 0.003, 0.004), 0.6, 0.25), led=emit('dled', (1.0, 0.42, 0.05), 3.5), glow=emit('dglow', (1.0, 0.4, 0.08), 6.0),
         cells=cells('dcells'), text=pbr('dtext', (0.08, 0.08, 0.085), 0.0, 0.6), orange=pbr('dorange', (0.5, 0.26, 0.04), 0.0, 0.55))
 
 def head_materials():

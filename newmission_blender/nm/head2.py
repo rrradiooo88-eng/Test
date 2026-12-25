@@ -92,15 +92,16 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
     body_out = chamfer_rect(0.486, 0.336, 0.1)
     P['body'] = prism('body', body_out, 0.0, BODY_D, met, h, 0.004, [(0.0, 1, 1), (BODY_D - 0.02, 1, 1), (BODY_D, 0.97, 0.96)])
     # ── 앞판: 테두리 + 안쪽으로 한 단 내려앉은 면
-    bez_out = chamfer_rect(W, H, 0.058); bez_in = chamfer_rect(W - 0.062, H - 0.062, 0.043)
-    P['bezel'] = plate('bezel', bez_out, [bez_in], 0.046, met, h, (0, 0, -0.019), bevel=0.0065)
+    bez_out = chamfer_rect(W, H, 0.058); bez_in = chamfer_rect(W - 0.08, H - 0.08, 0.04)
+    P['bezel'] = plate('bezel', bez_out, [bez_in], 0.078, met, h, (0, 0, -0.031), bevel=0.011)
+    P['bezel_lip'] = plate('bezel_lip', chamfer_rect(W - 0.05, H - 0.05, 0.047), [chamfer_rect(W - 0.086, H - 0.086, 0.038)], 0.012, met, h, (0, 0, -0.052), bevel=0.003)
     holes = [] if stage < 2 else [circle_pts(BIG[0], BIG[1], BIG[2] * 0.985), circle_pts(SMALL[0], SMALL[1], SMALL[2] * 0.985), circle_pts(0.006, -0.122, 0.0155, 32)]
-    P['face'] = plate('faceplate', chamfer_rect(W - 0.058, H - 0.058, 0.044), holes, 0.012, M['face'], h, (0, 0, -0.03), bevel=0.0015)
+    P['face'] = plate('faceplate', chamfer_rect(W - 0.076, H - 0.076, 0.041), holes, 0.012, M['face'], h, (0, 0, -0.046), bevel=0.0015)
     P['collar'] = prism('collar', chamfer_rect(0.514, 0.35, 0.082), 0.0, 0.022, met, h, 0.003)
     P['back'] = plate('faceback', chamfer_rect(W - 0.06, H - 0.06, 0.04), [], 0.004, blk, h, (0, 0, 0.06))
     # ── 렌즈 둘
     def lens(c, R, name, depth):
-        g = empty(name, h, (c[0], c[1], -0.036))
+        g = empty(name, h, (c[0], c[1], -0.052))
         if stage < 2:
             cyl(name + '_block', R, R, 0.05, met, g, loc=(0, 0, 0.0), axis='Z', seg=48); return g
         # 바깥 고정 고리(연마한 금속)
@@ -119,16 +120,16 @@ def build_head2(M, parent=None, visor_angle=0.0, stage=3):
     P['lensB'] = lens(BIG, BIG[2], 'lensB', 0.12); P['lensS'] = lens(SMALL, SMALL[2], 'lensS', 0.09)
     if stage >= 2:
         # 큰 렌즈 둘레의 가는 고리등(시나리오의 노란 고리등)
-        P['ring'] = torus('ringlight', BIG[2] * 1.075, 0.0028, M['ring'], h, (BIG[0], BIG[1], -0.0375), seg=96, rseg=8)
-        turned('ringseat', [(BIG[2] * 1.04, 0.0), (BIG[2] * 1.04, 0.004), (BIG[2] * 1.11, 0.004), (BIG[2] * 1.11, 0.0)], met, h, (BIG[0], BIG[1], -0.036), bevel=0.0005)
+        P['ring'] = torus('ringlight', BIG[2] * 1.075, 0.0028, M['ring'], h, (BIG[0], BIG[1], -0.0535), seg=96, rseg=8)
+        turned('ringseat', [(BIG[2] * 1.04, 0.0), (BIG[2] * 1.04, 0.004), (BIG[2] * 1.11, 0.004), (BIG[2] * 1.11, 0.0)], met, h, (BIG[0], BIG[1], -0.052), bevel=0.0005)
         # 주황 불빛, 아래 감지기
-        turned('ledseat', [(0.0, 0.002), (0.011, 0.002), (0.013, 0.0), (0.0, 0.0)], dark, h, (0.012, 0.118, -0.036))
-        sphere('led', 0.0085, M['led'], h, (0.012, 0.118, -0.0375), (1, 1, 0.5))
-        turned('sensor', [(0.0, -0.01), (0.0085, -0.01), (0.0085, 0.001), (0.0125, 0.001), (0.0155, 0.004), (0.0155, -0.004)], dark, h, (0.006, -0.122, -0.036))
-        sphere('sensorglass', 0.0085, M['glass'], h, (0.006, -0.122, -0.037), (1, 1, 0.35))
+        turned('ledseat', [(0.0, 0.002), (0.011, 0.002), (0.013, 0.0), (0.0, 0.0)], dark, h, (0.012, 0.118, -0.052))
+        sphere('led', 0.0085, M['led'], h, (0.012, 0.118, -0.0535), (1, 1, 0.5))
+        turned('sensor', [(0.0, -0.01), (0.0085, -0.01), (0.0085, 0.001), (0.0125, 0.001), (0.0155, 0.004), (0.0155, -0.004)], dark, h, (0.006, -0.122, -0.052))
+        sphere('sensorglass', 0.0085, M['glass'], h, (0.006, -0.122, -0.053), (1, 1, 0.35))
     if stage >= 3:
         for (x, y) in ((0.212, 0.132), (-0.212, 0.132), (0.212, -0.132), (-0.212, -0.132), (0.228, 0.0), (-0.228, 0.0), (0.06, 0.146), (-0.09, 0.146), (0.07, -0.146), (-0.1, -0.146)):
-            screw(h, met, blk, (x, y, -0.0365))
+            screw(h, met, blk, (x, y, -0.0525))
         # 모서리 따낸 면의 삼각 홈과 나사(앞쪽 네 귀)
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -267,7 +268,7 @@ def build_gimbal(M, h, stage):
     turned('tilt_barrel', [(0.0, -0.066), (0.05, -0.066), (0.05, -0.02), (0.056, -0.016), (0.056, 0.016), (0.05, 0.02), (0.05, 0.066), (0.0, 0.066)], met, h, (0, yk, 0.13), 'X', bevel=0.002)
     box('tilt_block', (0.075, 0.09, 0.085), met, h, (0, yk - 0.06, 0.13), bevel=0.006)
     # 기둥과 바닥 원판(한 단면으로 깎은 부품)
-    turned('base', [(0.0, 0.0), (0.066, 0.0), (0.07, -0.008), (0.074, -0.036), (0.088, -0.05), (0.094, -0.058), (0.124, -0.062), (0.128, -0.066), (0.128, -0.08), (0.0, -0.08)], met, h, (0, yk - 0.1, 0.13), 'Y', bevel=0.0015)
+    turned('base', [(0.0, 0.0), (0.066, 0.0), (0.07, -0.008), (0.074, -0.052), (0.088, -0.05), (0.094, -0.058), (0.124, -0.062), (0.128, -0.066), (0.128, -0.08), (0.0, -0.08)], met, h, (0, yk - 0.1, 0.13), 'Y', bevel=0.0015)
     if stage >= 3:
         for i in range(6):
             a = i * math.pi / 3 + 0.3; screw(h, met, blk, (0.108 * math.cos(a), yk - 0.162 + 0.0005, 0.13 + 0.108 * math.sin(a)), (0, 1, 0), 0.0065)

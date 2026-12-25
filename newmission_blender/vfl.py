@@ -8,7 +8,7 @@ from mathutils import Vector
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from nm.common import *
-from nm import head2, drone2, mats
+from nm import head2, drone2, sat3, mats
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out', 'vfl'); os.makedirs(OUT, exist_ok=True)
 what, stage, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]; FIT = 'fit' in sys.argv
@@ -19,8 +19,10 @@ cd = bpy.data.cameras.new('cam'); cam = link(bpy.data.objects.new('cam', cd)); s
 
 if what == 'head':
     M = mats.head_materials(); A = head2.build_head2(M, None, 0.0, stage)
-else:
+elif what == 'drone':
     M = mats.drone_materials(); A = drone2.build_drone2(M, stage)
+else:
+    A = sat3.build_sat3(stage); sat3.set_head(A, (-0.75, 4.35, -2.2), (-4.5, 3.2, -9.0)); sat3.set_blades(A, 0.12, (0.25, -0.2, 0.3, -0.15))
 meshes = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE')]
 bpy.context.view_layer.update()
 mn = Vector((1e9,) * 3); mx = Vector((-1e9,) * 3)
@@ -28,6 +30,7 @@ for o in meshes:
     for c in o.bound_box:
         w = o.matrix_world @ Vector(c); mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
 ctr = (mn + mx) / 2; rad = (mx - mn).length / 2
+if what == 'body': ctr = Vector((-0.2, 1.3, -0.3)); rad = 4.3
 print('BOUNDS', [round(v, 3) for v in mn], [round(v, 3) for v in mx])
 
 # ── 찰흙 재질
@@ -53,6 +56,14 @@ def studio(world=(0.17, 0.19, 0.22), strength=0.85):
 if mode == 'clay': studio()
 BACK = None
 if mode != 'clay': BACK = mats.product_studio(sc, ctr, rad, 0.0, mn.y - (0.0 if what == 'head' else rad * 0.25))
+if mode != 'clay' and what == 'body':
+    # 우주 배경: 화면에는 어두운 남색, 금박에 비치는 것은 촬영실 조명 사진
+    bpy.data.objects.remove(BACK, do_unlink=True); BACK = None
+    nt = sc.world.node_tree; out = nt.nodes['World Output']; bg = nt.nodes['Background']
+    env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = image(os.path.join(HERE, 'assets', 'brown_photostudio_02', 'brown_photostudio_02.hdr'), 'Linear Rec.709')
+    b2 = nt.nodes.new('ShaderNodeBackground'); b2.inputs['Strength'].default_value = 0.55; nt.links.new(env.outputs['Color'], b2.inputs['Color'])
+    bg.inputs['Color'].default_value = (0.006, 0.007, 0.012, 1); bg.inputs['Strength'].default_value = 1.0
+    lp = nt.nodes.new('ShaderNodeLightPath'); mx_ = nt.nodes.new('ShaderNodeMixShader'); nt.links.new(lp.outputs['Is Camera Ray'], mx_.inputs['Fac']); nt.links.new(b2.outputs['Background'], mx_.inputs[1]); nt.links.new(bg.outputs['Background'], mx_.inputs[2]); nt.links.new(mx_.outputs['Shader'], out.inputs['Surface'])
 
 def set_cam(d, lens=85.0, margin=1.25, ortho=False, look_at=None, r=None):
     d = Vector(d).normalized(); r = r or rad; c = look_at or ctr
@@ -93,6 +104,14 @@ def ref_mask():
     m = ndimage.binary_opening(m, iterations=1); m = ndimage.binary_closing(m, iterations=4); m = ndimage.binary_fill_holes(m)
     lab, n = ndimage.label(m); sizes = ndimage.sum(m, lab, range(1, n + 1)); m = lab == (1 + int(np.argmax(sizes)))
     return im, ndimage.binary_fill_holes(m)
+def core(m, r):
+    # 반지름 r보다 가는 것(날개, 글자, 선)을 걷어 낸다
+    er = ndimage.distance_transform_edt(m) > r; return ndimage.distance_transform_edt(~er) <= r
+def body_ref_mask():
+    im = Image.open(REF).convert('RGB'); a = np.asarray(im).astype(np.float32); lum = a.mean(2); sat = a.max(2) - a.min(2)
+    m = (sat > 55) & (lum > 55) & (a[..., 0] > a[..., 2] + 40); m = ndimage.binary_opening(m, iterations=1); m = ndimage.binary_closing(m, iterations=14)
+    m = core(m, 38); lab, n = ndimage.label(m); sizes = ndimage.sum(m, lab, range(1, n + 1)); keep = [i + 1 for i in range(n) if sizes[i] > 0.05 * sizes.max()]
+    return im, ndimage.binary_fill_holes(np.isin(lab, keep))
 def bbox(m):
     ys, xs = np.where(m); return xs.min(), ys.min(), xs.max(), ys.max()
 def align(rm, target_shape, tb):
@@ -119,12 +138,15 @@ def fit():
         if iou > best[0]: best = (iou, az, el)
     json.dump({'az': best[1], 'el': best[2]}, open(os.path.join(OUT, f'{what}_cam.json'), 'w')); print('FIT', best); return best[1], best[2]
 def overlay(tag, az, el):
-    im, rm = ref_mask(); Hh, Ww = rm.shape; tb = bbox(rm)
+    im, rm = (body_ref_mask() if what == 'body' else ref_mask()); Hh, Ww = rm.shape; tb = bbox(rm)
     d = (math.sin(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el)), -math.cos(math.radians(az)) * math.cos(math.radians(el)))
     if BACK: BACK.hide_render = True
     sc.render.resolution_x = Ww; sc.render.resolution_y = Hh; set_cam(d, 45.0, 1.15); p = os.path.join(OUT, '_ov.png'); render(p, Ww, Hh, 32 if mode == 'clay' else 64, True)
     if BACK: BACK.hide_render = False
-    r = Image.open(p); ra = np.asarray(r); sm, (x0, y0, x1, y1, s) = align(ra[..., 3] > 60, rm.shape, tb)
+    r = Image.open(p); ra = np.asarray(r); raw = ra[..., 3] > 60
+    if what == 'body':
+        _, (_, _, _, _, s0) = align(core(raw, 38), rm.shape, tb); raw = ndimage.binary_fill_holes(core(raw, 38 / s0))
+    sm, (x0, y0, x1, y1, s) = align(raw, rm.shape, tb)
     # 같은 변환으로 렌더 그림도 옮긴다
     crop = r.crop((x0, y0, x1 + 1, y1 + 1)).resize((max(1, round((x1 - x0 + 1) * s)), max(1, round((y1 - y0 + 1) * s))), Image.LANCZOS)
     canvas = Image.new('RGBA', (Ww, Hh), (30, 33, 40, 255)); tw, th = tb[2] - tb[0] + 1, tb[3] - tb[1] + 1
@@ -138,16 +160,19 @@ def overlay(tag, az, el):
 
 t0 = time.time()
 cj = os.path.join(OUT, f'{what}_cam.json')
-if FIT or not os.path.exists(cj): az, el = fit()
+if what == 'body' and not os.path.exists(cj): az, el = -38, 14
+elif FIT or not os.path.exists(cj): az, el = fit()
 else:
     c = json.load(open(cj)); az, el = c['az'], c['el']
 overlay(mode, az, el)
 if mode == 'clay': sheet(mode)
 else:
     # 원본과 같은 각도의 완성 화면
-    e2 = el + (7 if what == 'head' else 3); d = (math.sin(math.radians(az)) * math.cos(math.radians(e2)), math.sin(math.radians(e2)), -math.cos(math.radians(az)) * math.cos(math.radians(e2)))
-    sc.render.resolution_x = 1100; sc.render.resolution_y = 1340; set_cam(d, 42.0 if what == 'head' else 55.0, 1.14, look_at=ctr + Vector((0, -0.03, 0.0)))
+    e2 = el + dict(head=7, drone=3, body=0)[what]; d = (math.sin(math.radians(az)) * math.cos(math.radians(e2)), math.sin(math.radians(e2)), -math.cos(math.radians(az)) * math.cos(math.radians(e2)))
+    BW, BH = (1500, 1186) if what == 'body' else (1100, 1340)
+    sc.render.resolution_x = BW; sc.render.resolution_y = BH; set_cam(d, dict(head=42.0, drone=55.0, body=50.0)[what], dict(head=1.14, drone=0.98, body=0.92)[what], look_at=ctr + Vector((0, -0.03, 0.0)))
     cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - (Vector((0.0, 0.0, -0.04)) if what == 'head' else Vector((0, 0, -0.45)))).length; cd.dof.aperture_fstop = 5.6
-    render(os.path.join(OUT, f'{what}_s{stage}_beauty.png'), 1100, 1340, int(os.environ.get('SPP', '96')))
+    if what == 'body': cd.dof.use_dof = False
+    render(os.path.join(OUT, f'{what}_s{stage}_beauty.png'), BW, BH, int(os.environ.get('SPP', '96')))
     if 'sheet' in sys.argv: sheet(mode, 640, 480, 32)
 print('DONE', round(time.time() - t0, 1))
