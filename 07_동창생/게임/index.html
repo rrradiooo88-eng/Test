@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>동창생</title>
+<meta name="claude:search" content="1996년 8월 한국 소도시를 걸어 다니며 여자 열네 명을 만나는 연애 시뮬레이션 게임. 도트 그림 동네를 눌러서 걷고, 시간이 흐르고, 밤에는 피시통신으로 채팅한다. 동급생 같은 90년대 미연시.">
+<style>
+@font-face{font-family:G;src:url(Galmuri9.woff2)}
+:root{--bg:#1b2340;--box:#101735;--btn:#2a3560;--line:#e8e2cf;--ink:#fffaf0;--hot:#ffc94d;--dim:#aebbe6}
+*{box-sizing:border-box;min-width:0}html{background:var(--bg)}body{margin:0;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font:20px/1.5 G,sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+main{width:min(1000px,100%);height:100dvh;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:8px;padding:8px}
+button,input{font:inherit;color:inherit;background:var(--btn);border:2px solid var(--line);min-height:46px;padding:4px 12px;border-radius:0}button{cursor:pointer;touch-action:manipulation}button:hover{background:#3a4880}button[aria-pressed=true]{background:var(--line);color:var(--bg)}:focus-visible{outline:3px solid var(--hot);outline-offset:1px}input::placeholder{color:var(--dim)}[hidden]{display:none!important}
+header{display:flex;gap:2px 12px;align-items:center;flex-wrap:wrap}#when{color:var(--hot);white-space:nowrap}#won{margin-left:auto;white-space:nowrap}nav{display:flex;gap:4px}nav button{font-size:16px;min-height:38px;padding:2px 9px}
+#view{border:2px solid var(--line);background:#1c2744;position:relative;overflow:hidden;touch-action:manipulation}#town{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}#pic{position:absolute;inset:0;background:#000 50% 50%/cover}
+#pic i{position:absolute;width:16px;height:16px;margin:-8px;border:2px solid #fffaf0;background:#ffc94d;transform:rotate(45deg);animation:b 1.1s infinite;pointer-events:none}#pic i.old{opacity:.25;animation:none}@keyframes b{50%{opacity:.35}}
+main.talk{grid-template-rows:auto auto minmax(110px,1fr) auto}main.talk #view{aspect-ratio:4/3;max-height:62dvh;width:100%;justify-self:center}main.map #box{display:none}main.chat{grid-template-rows:auto minmax(0,1fr) auto auto}main.chat #box{display:none}
+@media(min-width:700px){main.talk #view{width:min(100%,calc(62dvh*4/3))}}
+#box{border:2px solid var(--line);background:var(--box);padding:12px 16px;min-height:120px;overflow-y:auto;cursor:pointer}#nm{color:var(--hot)}#nm:empty{display:none}#say{white-space:pre-wrap}#say.n{color:var(--dim)}
+#act{display:flex;flex-wrap:wrap;gap:6px;max-height:42dvh;overflow-y:auto}#act:empty{display:none}#act button{flex:1 1 auto;text-align:left}#act.col{flex-direction:column}#act small{display:block;font-size:15px;color:var(--dim)}form{display:flex;gap:6px;flex:1 1 100%}form input{flex:1}#act form button{flex:none}
+#toast{position:absolute;right:8px;top:8px;z-index:4;display:grid;gap:6px;justify-items:end;pointer-events:none}#toast div{background:#101735ee;border:2px solid var(--hot);padding:4px 10px;font-size:16px}
+main.talk #toast{top:auto;bottom:8px}
+#notes{position:absolute;inset:0;z-index:5;background:#f3ecd8;color:#2b2a33;padding:14px 18px;overflow-y:auto;font-size:18px}#notes h2{font-size:18px;font-weight:400;color:#a2402c;margin:12px 0 2px}#notes h2:first-child{margin-top:0}#notes p{margin:0 0 4px}#notes .x{color:#8c8371}#notes button{background:#fffaf0;color:#2b2a33;border-color:#2b2a33;margin-top:10px;width:100%}
+#card{position:absolute;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;background:#0b1026cc;padding:14px;overflow-y:auto}#card h1{font-size:clamp(38px,9vw,64px);font-weight:400;margin:0;line-height:1.2;text-shadow:3px 3px 0 #0b1026}#card h2{font-size:24px;font-weight:400;margin:0;color:var(--hot)}#card p{margin:0;max-width:30em}#card.front{background:linear-gradient(#0b102699,#0b102622 60%);place-content:start center;padding-top:12%}#card.front p{text-shadow:2px 2px 0 #0b1026}
+#pc{position:absolute;inset:0;z-index:2;background:#0a1f9c;color:#f2f2f2;padding:10px 12px;overflow-y:auto;font-size:18px;line-height:1.45}#pc p{margin:0;white-space:pre-wrap}#pc .t{color:#ffe14d}#pc .s{color:#7df0ff}#pc .m{color:#ffffff}#pc .d{color:#9fb2ff}#pc .c::after{content:'█';animation:b .9s steps(1) infinite}
+@media(max-width:600px){body{font-size:19px}header{font-size:16px}nav{width:100%}nav button{flex:1;padding:2px 4px;font-size:15px}#act button{padding:4px 9px;font-size:18px}#toast div{font-size:14px;padding:2px 7px}#notes{font-size:16px}#act small{font-size:14px}}
+@media(prefers-reduced-motion:reduce){#pic i,#pc .c::after{animation:none}}
+</style></head><body><main class="map">
+<header><span id="when"></span><span id="won"></span><nav><button id="book" aria-pressed="false">수첩</button><button id="aut" aria-pressed="false">자동</button><button id="mus" aria-pressed="true">음악</button><button id="snd" aria-pressed="true">목소리</button></nav></header>
+<div id="view"><canvas id="town" aria-label="청연 동네 지도"></canvas><div id="pic" hidden></div><div id="pc" hidden aria-live="polite"></div><div id="toast" aria-live="polite"></div><div id="notes" hidden></div><div id="card" class="front"><h1>동창생</h1><p id="stuck">불러오는 중입니다.</p></div></div>
+<div id="box" aria-live="polite"><div id="nm"></div><div id="say"></div></div>
+<div id="act"></div>
+</main><script>addEventListener('error',e=>{const p=document.getElementById('stuck');if(p&&e.message)p.textContent='게임이 멈췄습니다: '+e.message;});</script><script src="town.js"></script><script src="music.js"></script><script src="chat.js"></script><script src="game.js"></script></body></html>
