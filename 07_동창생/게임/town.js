@@ -34,13 +34,13 @@ for (const b of Object.values(B)) for (let y = b[2]; y < b[2] + b[4]; y++) for (
 const PROPS = []; // [종류, x, y]
 const prop = (k, x, y, solid = 1) => { PROPS.push([k, x, y]); if (solid) block[y * MW + x] = 1; };
 for (const [x, y] of [[0, 9], [3, 9], [7, 9], [18, 7.4], [0, 1], [3, 1], [6, 1], [9, 2], [15, 1], [18, 2], [21, 1], [27, 3], [27, 11], [27, 14], [27, 22], [33, 12], [33, 15], [33, 21], [33, 3], [3, 24], [7, 24], [10, 24], [22, 9], [23, 12], [36, 25], [40, 24], [45, 8], [34, 24], [26, 20], [26, 12], [45, 13], [40, 2], [43, 1]]) prop('나무', x | 0, y | 0);
-for (const [x, y] of [[4, 9], [11, 13], [17, 9], [23, 9], [0, 16], [18, 13], [33, 9], [40, 13], [3, 19], [26, 9]]) prop('전봇대', x, y, block[y * MW + x] ? 1 : 1);
-prop('정류장', 10, 9, 0); prop('정류장', 40, 9, 0); prop('전화', 15, 9); prop('평상', 4, 12); prop('버스', 35, 21); block[21 * MW + 36] = 1; prop('버스', 35, 3); block[3 * MW + 36] = 1; prop('주유기', 36, 10); prop('주유기', 36, 12); prop('천막', 7, 16, 0); prop('천막', 11, 16, 0); prop('골대', 15, 24); prop('골대', 22, 24); prop('콘', 34, 5); prop('콘', 37, 2); prop('화분', 14, 13); prop('화분', 8, 13, 0); prop('장독', 8, 12);
+for (const [x, y] of [[4, 9], [17, 9], [23, 9], [0, 16], [18, 16], [33, 9], [40, 13], [3, 19], [26, 9]]) prop('전봇대', x, y, block[y * MW + x] ? 1 : 1);
+prop('정류장', 10, 9, 0); prop('정류장', 40, 9, 0); prop('전화', 15, 9); prop('평상', 4, 12); prop('버스', 35, 21); block[21 * MW + 36] = 1; prop('버스', 35, 3); block[3 * MW + 36] = 1; prop('주유기', 36, 10); prop('주유기', 36, 12); prop('천막', 7, 16, 0); prop('천막', 11, 16, 0); prop('골대', 15, 24); prop('골대', 22, 24); prop('콘', 34, 5); prop('콘', 37, 2); prop('화분', 14, 13, 0); prop('화분', 8, 13, 0); prop('장독', 0, 11);
 const free = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && at(x, y) !== 3 && !block[y * MW + x];
 
 // 길 찾기. 한 칸에 1분, 비스듬히 가면 1.4분이다
 function way(x0, y0, x1, y1) {
-  const D = new Float32Array(MW * MH).fill(1e9), P = new Int32Array(MW * MH).fill(-1), q = [[0, y0 * MW + x0]]; D[y0 * MW + x0] = 0; let best = y0 * MW + x0, bd = 1e9;
+  const D = new Float64Array(MW * MH).fill(1e9), P = new Int32Array(MW * MH).fill(-1), q = [[0, y0 * MW + x0]]; D[y0 * MW + x0] = 0; let best = y0 * MW + x0, bd = 1e9;
   while (q.length) {
     let k = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[k][0]) k = i; const [d, i] = q.splice(k, 1)[0]; if (d > D[i]) continue; const x = i % MW, y = i / MW | 0, h = Math.hypot(x - x1, y - y1); if (h < bd) { bd = h; best = i; } if (h === 0) break;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const X = x + a, Y = y + b; if (!free(X, Y) || (a && b && !(free(x + a, y) && free(x, y + b)))) continue; const n = d + (a && b ? 1.4 : 1), j = Y * MW + X; if (n < D[j]) { D[j] = n; P[j] = i; q.push([n, j]); } }

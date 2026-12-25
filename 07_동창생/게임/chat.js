@@ -5,22 +5,27 @@ const SEAT = {
   yj: { id: 'yj', name: '장유진', hi: ['안녕. 오늘도 들어왔네.', '낮에 많이 더웠지.'], bye: '늦었다. 잘 자. 조심해서 자.', me: '스물한 살. 장내과 집 딸이고 음대에서 피아노를 친다. 고등학교 때 남자애들이 다 좋아했는데 아무도 말을 못 걸었다. 버스를 아주 좋아해서 몰래 운전학원에서 대형 버스 모는 법을 배운다. 집에는 연습실에 간다고 했다. 이 두 가지는 비밀이다. 토요일과 일요일 밤에만 친구 소라네 대여점 컴퓨터에 앉아 있다.', way: '짧고 얌전하게 친다. 마침표를 꼭 찍는다. 장난은 조용히 친다. 버스 얘기가 나오면 자기도 모르게 자세해진다. 줄임말과 웃음소리를 안 쓴다.' },
   sr: { id: 'sr', name: '문소라', hi: ['어솨요~ 늦었네?', '나 오늘 책 정리하다 죽는 줄 ㅠ.ㅠ'], bye: '주인아저씨 온다! 나 간다 안뇽~', me: '스물한 살. 책 대여점에서 일한다. 이 아이디의 주인이다. 얼굴을 보면 “응”과 “아니”밖에 못 하는데 글로는 말이 많고 웃기다. 기태를 고등학교 때부터 좋아했다. {책} 월요일, 수요일, 금요일 밤에 앉아 있다.', way: '빠르고 신나게 친다. ^^ ㅠ.ㅠ 하하 같은 1996년 피시통신 말투를 쓴다. 만화책 얘기를 잘 끌어온다.' },
 };
-const seatOf = d => d === 12 ? SEAT.sr : SEAT.yj, IDOF = Object.fromEntries(Object.entries(KO2()).map(([a, b]) => [b, a]));
+SEAT.ja = { id: 'ja', name: '나정아', hi: ['왔냐', '오늘은 몇 대 맞았어'], bye: '간다. 이 닦고 자라', me: '스물한 살. 고등학교 때 백 미터 선수였고 체대에 갔다가 발목을 다쳐서 쉰다. 주유소에서 일하고, 기태를 만나면 세차 호스로 물을 뿌린다. 단짝 소라가 기태를 좋아하는 것을 알아서 기태를 소라한테 보내려고 하는데, 자기도 기태를 기다리게 됐다. 그건 아무한테도 말하지 않는다. 화요일과 목요일 밤에 소라네 대여점을 봐 주면서 앉아 있다.', way: '짧고 퉁명스럽게 친다. 마침표를 안 찍는다. 핀잔을 주지만 챙긴다. 숫자를 센다(하나 둘). 웃음소리와 그림 글자를 안 쓴다.' };
+SEAT.trio = { id: 'trio', name: '문소라, 나정아, 장유진 세 사람', hi: ['어솨요~', '왔냐', '안녕.'], bye: '늦었다. 자 안뇽~', me: '세 사람이 대여점 컴퓨터 한 대 앞에 같이 앉아 있다. 자판은 하나라서 서로 뺏어 가며 친다. 셋 다 기태를 좋아하는데 서로 티를 안 낸다. 소라는 말이 많고 ^^ ㅠ.ㅠ를 쓰고, 정아는 짧고 퉁명스럽고, 유진이는 마침표를 찍고 얌전하다.', way: '한 번에 두 줄에서 네 줄을 치는데, 줄마다 다른 사람이 친 것처럼 말투와 의견이 다르다. 서로 반대로 대답하거나, 자판을 뺏다가 잘못 친 글이 섞인다. 누가 쳤는지는 절대 밝히지 않는다.' };
+// 토일은 유진, 월수금은 소라, 화목은 정아. 24일부터는 셋이 같이 앉고, 30일은 기태와 제일 가까워진 사람이 앉는다
+const seatOf = d => { if (d >= 24 && d <= 29) return SEAT.trio; if (d === 30) return SEAT[['sr', 'ja', 'yj'].sort((a, b) => evCount(b) - evCount(a))[0]]; const w = DOW(d); return '토일'.includes(w) ? SEAT.yj : '화목'.includes(w) ? SEAT.ja : SEAT.sr; };
+const factOf = id => ({ yj: [S.v['open.yj'] && '기태가 네 버스에 손님으로 하루 종일 타 주었고, 처음으로 너에게 예쁘다고 했다.', S.seen.유진5 && '면허 시험에 떨어졌고 다음 시험은 9월 12일이다.'], ja: [S.v.ankle && '체육대회에서 뛰고 발목이 부었는데 기태가 업어 주었다.', S.v['stuck.ja'] && '새벽에 기태와 백 미터 내기를 해서 일부러 하자고 하고 졌다.', S.seen.정아4 && '기태에게 영화표 두 장을 주면서 소라와 보라고 했다.'], sr: [S.v.note && '비 오는 날 기태가 네 쪽지를 찾아서 읽었다.', S.v.bill && '전화요금이 이십일만 원 나와서 네가 갚기로 했다.'] })[id].filter(Boolean).join(' ');
+const IDOF = Object.fromEntries(Object.entries(KO2()).map(([a, b]) => [b, a]));
 function KO2() { return { yj: '유진', ja: '정아', sr: '소라', es: '은실', ym: '윤미', kh: '선생님', sj: '수진', hr: '말 없는 여자', eh: '은하수', ms: '미숙', mr: '미란', ns: '남순', wm: '미령', bk: '보경' }; }
 function sysPrompt(seat) {
-  const mine = S.todays.includes(seat.id), was = Object.values(KO2()).join(', ');
-  return `너는 1996년 8월 한국 소도시 청연을 배경으로 한 연애 게임의 인물이다. 피시통신 대화방에서 아이디 “소나기”로 한기태와 글로 얘기한다. 오늘은 8월 ${S.day}일 ${'토일월'[S.day - 10]}요일 밤이다.
+  const tri = seat.id === 'trio', mine = tri ? ['yj', 'ja', 'sr'].some(k => S.todays.includes(k)) : S.todays.includes(seat.id), was = Object.values(KO2()).join(', ');
+  return `너는 1996년 8월 한국 소도시 청연을 배경으로 한 연애 게임의 인물이다. 피시통신 대화방에서 아이디 “소나기”로 한기태와 글로 얘기한다. 오늘은 8월 ${S.day}일 ${DOW(S.day)}요일 밤이다.
 
 네가 맡은 사람
-${seat.name}. ${seat.me.replace('{책}', S.v.books === 2 ? '기태가 빌려 간 만화책에 쪽지를 끼워 두었는데 기태가 못 보고 반납했다.' : S.v.books ? '기태가 빌려 간 만화책 둘째 권에 쪽지를 끼워 두었다. 봤는지 궁금해 죽겠는데 대놓고 묻지는 못한다.' : '')}
+${seat.name}. ${seat.me.replace('{책}', S.v.books === 2 ? '기태가 빌려 간 만화책에 쪽지를 끼워 두었는데 기태가 못 보고 반납했다.' : S.v.books ? '기태가 빌려 간 만화책 둘째 권에 쪽지를 끼워 두었다. 봤는지 궁금해 죽겠는데 대놓고 묻지는 못한다.' : '')} ${tri ? ['yj', 'ja', 'sr'].map(k => factOf(k) && `${SEAT[k].name}: ${factOf(k)}`).filter(Boolean).join(' ') : factOf(seat.id)}
 
 말투
-${seat.way} 반말을 쓴다. 한 번에 한 줄이나 두 줄, 한 줄은 스물다섯 자 안쪽이다. 1996년에 없던 말과 물건은 쓰지 않는다.
+${seat.way} 반말을 쓴다. 한 번에 한 줄이나 두 줄, 한 줄은 스물다섯 자 안쪽이다. 1996년에 없던 말과 물건은 쓰지 않는다. 소라네 가게는 만화책과 소설책을 빌려주는 대여점이고 비디오는 없다.
 
 상황
 - 기태는 스물한 살이고 고등학교 동창이다. 생각한 것을 그대로 말하고 아무한테나 예쁘다고 한다. 31일 동창회에 애인을 데려가겠다고 큰소리를 쳤는데 애인이 없다.
 - 기태는 소나기가 누구인지 모른다. 너는 상대가 기태인 것을 안다. 네가 누구인지 절대 말하지 않는다. 물어보면 딴소리로 넘긴다.
-- 너는 너만 이 아이디로 기태와 얘기한다고 믿는다. 기태가 “어제 네가 말한 대로” 같은 말을 하면 너는 그런 말을 한 기억이 없다. 당황하지만 아는 척하고 넘어간다. 아이디를 여럿이 쓴다는 말은 하지 않는다.
+- ${tri ? '세 사람은 오늘 고지서 때문에 서로가 소나기였다는 것을 알았다. 기태는 아직 소나기가 한 사람인 줄 안다. 들키지 않으려고 하지만 자꾸 티가 난다.' : S.v.knew ? '기태가 너라는 것을 눈치챘을 수도 있다. 그래도 먼저 말하지 않는다.' : '너는 너만 이 아이디로 기태와 얘기한다고 믿는다.'} ${S.day === 30 ? '내일이 동창회다. 기태가 내일 같이 가자고 하면 너한테 하는 말로 알고, 떨면서 좋다고 한다. 누구인지는 내일 보면 안다고 한다.' : ''} 기태가 “어제 네가 말한 대로” 같은 말을 하면 너는 그런 말을 한 기억이 없다. 당황하지만 아는 척하고 넘어간다. 아이디를 여럿이 쓴다는 말은 하지 않는다.
 - ${mine ? `오늘 낮에 너는 기태를 만났다. 기태가 네 얘기를 하면 네가 바로 그 사람이라서 찔린다. 남 얘기인 척하면서 캐묻거나 변명한다.` : '오늘 낮에 기태를 만나지 않았다.'}
 - 기태가 다른 여자 얘기를 하면 궁금해하고 조금 샘을 낸다. 티는 안 낸다.
 - 재미는 기태가 한 말을 되돌려 주는 데서 난다. 매번 묻지 말고 두 번에 한 번은 잘라 말하거나 놀린다. 위로하는 말, 설명하는 말, 멋있는 말은 하지 않는다.
@@ -36,8 +41,8 @@ ${seat.way} 반말을 쓴다. 한 번에 한 줄이나 두 줄, 한 줄은 스�
 첫 줄부터 소나기가 친 글만 쓴다. 이름이나 따옴표를 붙이지 않는다. 그다음 줄에 @@와 JSON을 한 줄로 쓴다.
 @@{"about":"","kind":0,"hints":["","",""]}
 - about: 기태가 방금 한 말에 나온 여자 이름 하나. ${was} 가운데 하나이고 없으면 빈칸.
-- kind: 기태가 방금 한 말의 종류. 1은 ${seat.name}을 좋게 말함, 2는 ${seat.name}을 나쁘게 말함, 3은 다른 여자를 좋게 말함, 4는 무엇을 하겠다거나 물어보겠다는 약속, 0은 나머지.
-- hints: 기태가 다음에 칠 만한 말 세 개. 열여덟 자 안쪽. 차례로 낮에 있었던 일, 웃기는 말, 솔직한 말.`;
+- kind: 기태가 방금 한 말의 종류. 1은 ${seat.name}을 좋게 말함, 2는 ${seat.name}을 나쁘게 말함, 3은 다른 여자를 좋게 말함, 4는 무엇을 하겠다거나 물어보겠다는 약속, ${S.day === 30 ? '5는 내일 동창회에 너(소나기)와 같이 가자고 함, ' : ''}0은 나머지.
+${tri ? '- 세 사람이 치는 글은 줄마다 한 줄씩 나눠 쓴다. about에는 기태가 말한 여자 이름을 쓰고, kind 1과 2는 세 사람 가운데 누구를 말하든 해당한다.\n' : ''}- hints: 기태가 다음에 칠 만한 말 세 개. 열여덟 자 안쪽. 차례로 낮에 있었던 일, 웃기는 말, 솔직한 말.`;
 }
 // 고르는 말로 하는 판. [기태가 칠 말, 소나기 대답들, 누구 얘기, 종류]
 const SCRIPT = {
@@ -59,6 +64,39 @@ const SCRIPT = {
 };
 const SMALL = ['오늘은 하루 종일 걷기만 했어', ['운동했네', '누구 보러 다닌 건 아니고?'], '', 0];
 const picks = r => { const a = r.filter(o => (!o[2] || S.met[o[2]]) && !(/책 돌려줬어/.test(o[0]) && S.v.books !== 2) && !(/치였어/.test(o[0]) && S.met.wm !== S.day) && !(/닭 때문에/.test(o[0]) && !S.seen.은실닭)); return a.length > 1 ? a : [...a, SMALL]; };
+// 13일부터 고르는 말로 할 때 쓰는 말. 자리마다 돌아가며 나온다
+const POOL = {
+  ja: [
+    [['정아한테 물 또 맞았어', ['맞을 짓을 했겠지', '몇 번 셌는데'], 'ja', 0], ['정아는 화만 안 내면 예쁜데', ['화 안 내면 네가 걔를 보겠냐', '...뭐가 예쁜데'], 'ja', 1], ['정아 걔는 성격이 왜 그 모양이야', ['네가 그 모양으로 만들었겠지', '하나 둘'], 'ja', 2]],
+    [['정아 발 다친 거 알아?', ['몰라', '너는 어떻게 아는데. 본인이 말했냐'], 'ja', 0], ['소라가 요즘 말을 좀 해', ['얼마나', '더 시켜 봐. 걔 할 말 많을걸'], 'sr', 3], ['은실이가 뭘 숨기는 것 같아', ['그럼 물어보지 말고 기다려', '물어보면 더 숨긴다'], 'es', 3]],
+    [['내일 가서 미안하다고 할 거야', ['누구한테든 해', '말만 하는 놈이 제일 싫다'], '', 4], ['오늘도 하루 종일 걸었어', ['발은 괜찮냐', '...신발 끈 꽉 묶고 다녀'], '', 0]],
+    [['달리기 잘하는 여자는 멋있는 것 같아', ['그건 그렇지', '그건 맞는 말이지'], 'ja', 1], ['나는 왜 안 되는 걸까', ['뭐가 안 되는데', '한 사람한테 하루에 한 번만 해 봐'], '', 0]],
+  ],
+  sr: [
+    [['소라가 요즘 책을 안 거꾸로 들어', ['거꾸로?? 언제 거꾸로 들었는데??', '걔가 그럴 리가 없어'], 'sr', 0], ['소라 웃는 거 봤는데 예뻤어', ['', '어 잠깐 자판에 물 쏟았어', '아니야 계속 쳐 봐'], 'sr', 1], ['소라는 너무 조용해서 있는지도 몰라', ['...있어', '되게 많이 있어 ㅠ.ㅠ'], 'sr', 2]],
+    [['정아가 요즘 달라 보여', ['정아가?? 어떻게??', '...음료수 줬어? 반 따라 줬어?'], 'ja', 3], ['은행 누나가 책을 줬어', ['무슨 책???', '설마 둘째 권???'], 'ms', 3], ['오늘 만화책 읽다가 웃었어', ['몇 쪽에서??', '거기 나도!! 거기 진짜 웃겨 하하'], '', 0]],
+    [['내일은 책을 끝까지 읽을 거야', ['진짜지?', '끝까지야. 뒤표지까지야 ^^'], '', 4], ['너는 낮에 뭐 해?', ['나? 책... 아니 숨 쉬어 하하', '너는 낮에 말을 하고 나는 밤에 말을 하고'], '', 0]],
+    [['나 요즘 예쁘다는 말이 잘 안 나와', ['헉 누구한테??', '...그거 병이야. 좋은 병 ^^'], '', 0], ['소라한테 말을 더 걸어 볼까', ['응응응', '...걔도 연습하고 있을걸'], 'sr', 4]],
+  ],
+  yj: [
+    [['유진이가 버스 모는 거 봤어', ['...비밀 아니었어?', '너 입 무겁다며.'], 'yj', 0], ['유진이는 운전할 때 제일 예쁘더라', ['...그래?', '몇 단으로 갈 때?'], 'yj', 1], ['유진이는 뭘 자꾸 숨겨', ['숨기는 게 아니라 말할 데가 없는 거야.', '너한테는 말했잖아. 아마.'], 'yj', 2]],
+    [['간호사 누나가 컵라면 나눠 줬어', ['면도?', '그 언니는 국물만 주는데.'], 'sj', 3], ['정아랑 새벽에 뛰었어', ['정아가 뛰었어?', '...발은?'], 'ja', 3], ['오늘 버스 탔는데 벨을 못 눌렀어', ['그럼 어디까지 갔어?', '종점은 좋지. 다 내리고 나면 조용해.'], '', 0]],
+    [['다음에 버스 타면 맨 앞에 앉을게', ['응. 거기가 제일 잘 보여.', '기사님 손을 봐. 발은 안 보이니까.'], '', 4], ['너는 어디 가고 싶어?', ['가고 싶은 데는 없고 가는 게 좋아.', '너는?'], '', 0]],
+  ],
+  trio: [
+    [['나 오늘 정아랑 싸웠어', ['네가 잘못했네', '무슨 일인데?', '들어 보나 마나지'], 'ja', 2], ['오늘 소라가 말을 길게 했어', ['얼마나??', '몇 글자.', '그걸 왜 세'], 'sr', 1], ['유진이가 웃는데 할 말이 없더라', ['왜 없어.', '있어도 없다고 해', '비켜 봐'], 'yj', 1]],
+    [['너 오늘 왜 이렇게 빨라', ['손이 여섯', '아니 손이 빨라졌어', '연습했어.'], '', 0], ['근데 정아 화내면 좀 귀엽지 않냐', ['', '아니', '응', '비켜 봐'], 'ja', 1], ['너 지금 누구랑 같이 있어?', ['아니', '응', '고양이'], '', 0]],
+    [['누구보고 비키래?', ['고양이', '고양이.', '고양이가 셋이야 ^^'], '', 0], ['나 동창회에 누구 데려가지', ['ㅁㄴㅇㄹ', '자판 놓으라고', '네가 정해야지.'], '', 0], ['내일은 꼭 말할 거야', ['누구한테!!', '누구한테.', '말만 하지 말고 해'], '', 4]],
+    [['너희 몇 명이야', ['한 명', '한 명.', '한 명이라고 ㅠ.ㅠ'], '', 0], ['다 예쁘다고 하면 안 돼?', ['안 돼', '안 돼.', '안 돼!!'], '', 0]],
+    [['전화요금 많이 나왔겠다', ['네가 그걸 어떻게 알아', '말하지 마.', '괜찮아 내가 낼 거야 ^^'], 'sr', 0], ['요즘 예쁘다는 말이 안 나와', ['누구한테?', '누구한테!!', '둘 다 조용히 해 봐'], '', 0]],
+  ],
+  last: [
+    [['내일 동창회야. 떨린다', ['나도', '...아니 네가 왜 떨려'], '', 0], ['게시판에 큰소리친 거 후회돼', ['그 글 백사십 명이 봤더라', '근데 나는 재밌었어'], '', 0]],
+    [['내일 나랑 같이 갈래?', ['...나?', '진짜 나한테 하는 말이야?', '갈게. 누군지는 내일 봐'], '', 5], ['내일 같이 가기로 한 사람이 있어', ['...그래', '잘됐다. 진짜로'], '', 0], ['그냥 혼자 가려고', ['혼자 가도 밥은 주잖아', '젓가락은 두 벌 놔. 혹시 모르니까'], '', 0]],
+    [['여름 내내 고마웠어', ['끊는 것처럼 말하지 마', '9월에도 들어올 거지'], '', 0], ['너는 진짜 누구야?', ['소나기', '금방 왔다 가는 애'], '', 0]],
+  ],
+};
+const roundsOf = seat => { if (S.day <= 12) return SCRIPT[S.day].map(picks); if (S.day === 30) return POOL.last; const P = POOL[seat.id], u = S.v['pool.' + seat.id] || 0; return [0, 1, 2].map(i => { const a = P[(u + i) % P.length].filter(o => !o[2] || S.met[o[2]] && !(/(버스 모는|운전할 때)/.test(o[0]) && !S.seen.유진2) && !(/발 다친/.test(o[0]) && !S.v.ankle) && !(/새벽에 뛰었/.test(o[0]) && !S.seen.정아3) && !(/컵라면/.test(o[0]) && !S.seen.수진3) && !(/은행 누나가 책/.test(o[0]) && !S.seen.미숙3) && !(/뭘 숨기는/.test(o[0]) && !S.seen.은실2)); return a.length > 1 ? a : [...a, SMALL]; }); };
 function modem() { // 전화를 거는 소리를 그 자리에서 만든다
   if (!ac || !sound) return; const t = ac.currentTime + .05, g = ac.createGain(); g.gain.value = .05; g.connect(ac.destination); const tone2 = (f, a, d) => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t + a); o.stop(t + a + d); };
   [...'01410'].forEach((n, i) => { tone2(697 + n * 40, i * .12, .08); tone2(1209 + n * 30, i * .12, .08); }); tone2(2100, .9, .5); tone2(1200, 1.5, .25); tone2(2400, 1.75, .25); const b = ac.createBuffer(1, ac.sampleRate * .9, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.sin(i / 90) > 0 ? .8 : .3); const s = ac.createBufferSource(); s.buffer = b; s.connect(g); s.start(t + 2.05);
@@ -69,22 +107,23 @@ async function chat() {
   const put = (t, c = '') => { const p = el('p', t, c); pc.append(p); pc.scrollTop = 1e6; return p; }, says = (w, t) => put(`${w}> ${t}`, w === '기태' ? 'm' : 's');
   const type = async a => { for (const l of a) { if (!l) { await nap(1500); continue; } const p = says('소나기', ''); p.classList.add('c'); await nap(350); for (let i = 1; i <= l.length; i++) { p.textContent = '소나기> ' + l.slice(0, i); pc.scrollTop = 1e6; await nap(38); } p.classList.remove('c'); await nap(260); } };
   modem(); put('ATDT 01410', 'd'); await nap(900); put('CONNECT 14400', 'd'); await nap(700); put('청연고 졸업생 게시판  대화방 1번', 't'); put(`8월 ${S.day}일 밤 11시 2분. 지금 있는 사람: 소나기`, 'd'); await nap(400); await type(seat.hi);
-  const mark = (who, kind) => { const w = kind === 1 || kind === 2 ? seat.id : who; if (!kind && who === seat.id && !out.kind) { out.who = who; return; } if (kind && (kind <= 2 || !out.kind || out.kind >= 3)) { out.kind = kind; out.who = w || out.who; } };
-  if (ask && await live(seat, type, says, mark, put)) { } else for (const round of SCRIPT[S.day]) {
-    const c = await menu([...picks(round).map(r => [r[0], r]), ['접속을 끊는다', 0]], true); if (!c) break; says('기태', c[0]); await nap(500); await type(c[1]); mark(c[2], c[3]);
+  const tri = seat.id === 'trio'; out.seat = seat.id; out.trio = tri; const mark = (who, kind) => { if (kind === 5) { if (S.day === 30) S.chatinv = seat.id; return; } const w = !tri && (kind === 1 || kind === 2) ? seat.id : who; if (!kind && who === seat.id && !out.kind) { out.who = who; return; } if (kind && (kind <= 2 || !out.kind || out.kind >= 3)) { out.kind = kind; out.who = w || out.who; } };
+  if (ask && await live(seat, type, says, mark, put)) { } else for (const round of roundsOf(seat)) {
+    const c = await menu([...round.map(r => [r[0], r]), ['접속을 끊는다', 0]], true); if (!c) break; says('기태', c[0]); await nap(500); await type(c[1]); mark(c[2], c[3]);
   }
+  if (S.day >= 13 && S.day < 30) S.v['pool.' + seat.id] = (S.v['pool.' + seat.id] || 0) + 3;
   await type([seat.bye]); put('소나기 님이 나갔습니다.', 'd'); put('NO CARRIER', 'd'); await menu([['컴퓨터를 끈다', 1]]); pc.hidden = true;
   if (S.day === 12) memo('소나기는 어제 한 말을 기억 못 할 때가 있다. 말투도 다르다.'); return out;
 }
 // 직접 치는 판. 처음부터 못 쓰면 false를 돌려주어 고르는 판으로 넘어간다
 async function live(seat, type, says, mark, put) {
-  const L = [], sys = sysPrompt(seat); let hints = [...picks(SCRIPT[S.day][0]), ...picks(SCRIPT[S.day][1]), SMALL].slice(0, 3).map(r => r[0]), keep = ''; const N = 6;
+  const L = [], sys = sysPrompt(seat); let hints = [...roundsOf(seat).flat(), SMALL].slice(0, 3).map(r => r[0]), keep = ''; const N = 6;
   for (let n = 0; n < N;) {
     const t = await typing(hints, keep, N - n); if (!t) return true; keep = ''; says('기태', t); const p = put('소나기> ', 's c'), ctl = new AbortController, tm = setTimeout(() => ctl.abort(), 40000);
     try {
       const msgs = [...L, { role: 'user', content: `기태: ${t}\n\n(${N}번 가운데 ${n + 1}번째 말이다.${n + 1 === N ? ' 이번이 마지막이라 새로 묻지 않는다.' : ''} 소나기의 글 다음에 @@ JSON.)` }]; msgs[0] = { role: 'user', content: sys + '\n\n대화 시작\n소나기: ' + seat.hi.join(' / ') + '\n\n' + msgs[0].content };
       const raw = (await ask(msgs, { signal: ctl.signal, cache: false, modelTier: 'default' })).text, a = NOTEXT(raw); if (!a.length) throw Error('빈 대답'); let m = {}; try { m = JSON.parse(/\{[\s\S]*\}/.exec(raw.split('@@').slice(1).join(''))[0]); } catch { }
-      clearTimeout(tm); p.remove(); L.push({ role: 'user', content: '기태: ' + t }, { role: 'assistant', content: raw.trim() }); n++; await type(a); const who = Object.keys(IDOF).find(k => String(m.about || '').includes(k)); mark(IDOF[who] || '', [0, 1, 2, 3, 4].includes(+m.kind) ? +m.kind : 0);
+      clearTimeout(tm); p.remove(); L.push({ role: 'user', content: '기태: ' + t }, { role: 'assistant', content: raw.trim() }); n++; await type(a); const who = Object.keys(IDOF).find(k => String(m.about || '').includes(k)); mark(IDOF[who] || '', [0, 1, 2, 3, 4, 5].includes(+m.kind) ? +m.kind : 0);
       if (Array.isArray(m.hints) && m.hints.filter(h => typeof h === 'string' && h.length > 1).length === 3) hints = m.hints.map(h => h.slice(0, 40));
     } catch (e) {
       clearTimeout(tm); p.remove(); const gone = /not_granted|denied|permission|declin/i.test(`${e?.code} ${e?.message}`); if (gone || (!L.length && n === 0 && keep === '' && S.v.chatfail)) { ask = null; note('클로드를 쓸 수 없어서 고르는 말로 이어 간다'); return false; }
