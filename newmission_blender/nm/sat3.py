@@ -41,7 +41,7 @@ def crumple(u, v, seed, n=26):
         h += amp * (0.12 - np.abs(d)).clip(-0.2, 0.12) * win
     return h
 
-def foil_patch(name, p00, p10, p01, p11, seed, mat, parent, n=64, inset=0.012, amp=1.0, puff=0.05):
+def foil_patch(name, p00, p10, p01, p11, seed, mat, parent, n=64, inset=0.012, amp=1.0, puff=0.03):
     u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n)); u3 = u[..., None]; v3 = v[..., None]
     P = (1 - u3) * (1 - v3) * p00 + u3 * (1 - v3) * p10 + (1 - u3) * v3 * p01 + u3 * v3 * p11
     c = (p00 + p10 + p01 + p11) / 4; P = c + (P - c) * (1 - inset)
@@ -49,7 +49,7 @@ def foil_patch(name, p00, p10, p01, p11, seed, mat, parent, n=64, inset=0.012, a
     if np.dot(nr, c) < 0: nr = -nr; P = P[:, ::-1]; u = u[:, ::-1]
     edge = (1 - (2 * u - 1) ** 8) * (1 - (2 * v - 1) ** 8)
     fine = np.abs(fbm(u * 14 + seed, v * 14 + seed * 0.3, 3, seed) - 0.5)
-    hh = edge * (puff + crumple(u, v, seed) * 0.55 * amp - fine * 0.035 * amp)
+    hh = edge * (puff + crumple(u, v, seed) * 0.2 * amp - fine * 0.02 * amp)
     return grid_mesh(name, P + hh[..., None] * nr, mat, parent)
 
 def gold_foil(name, color=(1.0, 0.6, 0.17), rough=(0.12, 0.34), seed=0.0):
@@ -90,7 +90,7 @@ def body_materials():
     bp = N(nt, 'ShaderNodeBump'); bp.invert = True; bp.inputs['Strength'].default_value = 0.4; bp.inputs['Distance'].default_value = 0.004; nt.links.new(br.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     M['bladegold'] = m
     g, nt, b = new_mat('winglass'); b.inputs['Transmission Weight'].default_value = 1.0; b.inputs['Roughness'].default_value = 0.0; b.inputs['IOR'].default_value = 1.45; M['winglass'] = g
-    M['room'] = pbr('roomwhite', (0.62, 0.62, 0.6), 0.0, 0.6); M['grass'] = pbr('grass', (0.08, 0.2, 0.04), 0.0, 0.8); M['trunk'] = pbr('trunk', (0.1, 0.055, 0.03), 0.0, 0.8); M['blossom'] = pbr('blossom', (0.85, 0.42, 0.5), 0.0, 0.6)
+    M['room'] = pbr('roomwhite', (0.75, 0.74, 0.7), 0.0, 0.6); M['grass'] = pbr('grass', (0.08, 0.2, 0.04), 0.0, 0.8); M['trunk'] = pbr('trunk', (0.1, 0.055, 0.03), 0.0, 0.8); M['blossom'] = pbr('blossom', (0.85, 0.42, 0.5), 0.0, 0.6)
     return M
 
 def thruster(M, parent, stage, scale=1.0):
@@ -136,11 +136,11 @@ def build_sat3(stage=3, tree=True):
     # ── 태양전지: 몸통 앞 절반의 면마다 한 장(틀 + 전지)
     for k in range(8):
         if k == 1: continue          # 맨 윗면 앞쪽은 목 받침 자리
-        g = empty('cellpanel', ext); on_face(g, k, (RINGS[1][0] + zmid) / 2 + 0.02, 0.085)
+        g = empty('cellpanel', ext); on_face(g, k, (RINGS[1][0] + zmid) / 2 + 0.02, 0.11)
         plate('cell_frame', chamfer_rect(1.02, 0.94, 0.03), [chamfer_rect(0.96, 0.88, 0.02)] if stage >= 2 else [], 0.03, met, g, bevel=0.005)
         if stage >= 2:
             plate('cell_face', chamfer_rect(0.965, 0.885, 0.02), [], 0.012, M['cells'], g, (0, 0, 0.004), bevel=0.0); box('cell_back', (0.98, 0.9, 0.02), dark, g, (0, 0, -0.012))
-    g = empty('cellpanel_top', ext); on_face(g, 1, 0.42, 0.085); plate('cell_frame', chamfer_rect(0.9, 0.8, 0.03), [chamfer_rect(0.84, 0.74, 0.02)] if stage >= 2 else [], 0.03, met, g, bevel=0.005)
+    g = empty('cellpanel_top', ext); on_face(g, 1, 0.42, 0.11); plate('cell_frame', chamfer_rect(0.9, 0.8, 0.03), [chamfer_rect(0.84, 0.74, 0.02)] if stage >= 2 else [], 0.03, met, g, bevel=0.005)
     if stage >= 2: plate('cell_face', chamfer_rect(0.845, 0.745, 0.02), [], 0.012, M['cells'], g, (0, 0, 0.004), bevel=0.0)
     # ── 온실 창: 두툼한 황동 테(단면을 돌린 한 덩어리) + 죔쇠 + 유리 돔
     zf = RINGS[0][0]; W = 0.78
@@ -159,13 +159,13 @@ def build_sat3(stage=3, tree=True):
     cyl('roomshell', W - 0.02, W - 0.02, 2.2, M['room'], root, loc=(0, 0, zf + 1.2), seg=48, axis='Z', caps=False); cyl('roomback', W - 0.02, W - 0.02, 0.02, M['room'], root, loc=(0, 0, zf + 2.3), seg=48, axis='Z')
     box('roomfloor', (1.5, 0.05, 2.1), M['grass'], root, (0, -0.38, zf + 1.2))
     if tree:
-        rs = np.random.RandomState(4); tb = Vector((0.05, -0.36, zf + 0.85)); tube('trunk', tb, tb + Vector((0.03, 0.3, 0.0)), 0.035, M['trunk'], root)
+        rs = np.random.RandomState(4); tb = Vector((0.05, -0.36, zf + 0.5)); tube('trunk', tb, tb + Vector((0.03, 0.3, 0.0)), 0.035, M['trunk'], root)
         tips = []
         for i in range(7):
-            a = i * 0.9; e = tb + Vector((0.03 + math.cos(a) * 0.3, 0.42 + rs.uniform(0, 0.22), math.sin(a) * 0.25)); tube('branch', tb + Vector((0.03, 0.28, 0)), e, 0.014, M['trunk'], root); tips.append(e)
+            a = i * 0.9; e = tb + Vector((0.03 + math.cos(a) * 0.34, 0.45 + rs.uniform(0, 0.25), math.sin(a) * 0.22)); tube('branch', tb + Vector((0.03, 0.28, 0)), e, 0.014, M['trunk'], root); tips.append(e)
         for e in tips:
             for j in range(9): sphere('blossom', rs.uniform(0.05, 0.1), M['blossom'], root, e + Vector(rs.uniform(-0.13, 0.13, 3)), seg=10)
-    rl = bpy.data.lights.new('roomlight', 'POINT'); rl.energy = 90; rl.color = (1, 0.92, 0.78); rl.shadow_soft_size = 0.2; ro = link(bpy.data.objects.new('roomlight', rl), root); ro.location = (0, 0.45, zf + 0.9)
+    rl = bpy.data.lights.new('roomlight', 'POINT'); rl.energy = 420; rl.color = (1, 0.92, 0.78); rl.shadow_soft_size = 0.2; ro = link(bpy.data.objects.new('roomlight', rl), root); ro.location = (0, 0.5, zf + 0.55)
     ro.visible_camera = False
     # ── 뒤: 회색 팔각 고리(덧판) + 검은 분사구
     zr = RINGS[3][0]; oct8 = lambda r: [(math.cos(math.pi / 8 + i * math.pi / 4) * r, math.sin(math.pi / 8 + i * math.pi / 4) * r) for i in range(8)]

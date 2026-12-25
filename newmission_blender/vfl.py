@@ -22,7 +22,7 @@ if what == 'head':
 elif what == 'drone':
     M = mats.drone_materials(); A = drone2.build_drone2(M, stage)
 else:
-    A = sat3.build_sat3(stage); sat3.set_head(A, (-0.75, 4.35, -2.2), (-4.5, 3.2, -9.0)); sat3.set_blades(A, 0.12, (0.25, -0.2, 0.3, -0.15))
+    A = sat3.build_sat3(stage); sat3.set_head(A, (-0.75, 4.35, -2.2), (-4.5, 3.2, -9.0)); sat3.set_blades(A, -0.28, (0.25, -0.2, 0.3, -0.15))
 meshes = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE')]
 bpy.context.view_layer.update()
 mn = Vector((1e9,) * 3); mx = Vector((-1e9,) * 3)
@@ -30,7 +30,7 @@ for o in meshes:
     for c in o.bound_box:
         w = o.matrix_world @ Vector(c); mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
 ctr = (mn + mx) / 2; rad = (mx - mn).length / 2
-if what == 'body': ctr = Vector((-0.2, 1.3, -0.3)); rad = 4.3
+if what == 'body': ctr = Vector((-0.2, 1.75, -0.3)); rad = 4.7
 print('BOUNDS', [round(v, 3) for v in mn], [round(v, 3) for v in mx])
 
 # ── 찰흙 재질
