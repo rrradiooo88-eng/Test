@@ -49,7 +49,7 @@ def foil_patch(name, p00, p10, p01, p11, seed, mat, parent, n=64, inset=0.012, a
     if np.dot(nr, c) < 0: nr = -nr; P = P[:, ::-1]; u = u[:, ::-1]
     edge = (1 - (2 * u - 1) ** 8) * (1 - (2 * v - 1) ** 8)
     fine = np.abs(fbm(u * 14 + seed, v * 14 + seed * 0.3, 3, seed) - 0.5)
-    hh = edge * (puff + crumple(u, v, seed) * 0.2 * amp - fine * 0.02 * amp)
+    hh = edge * (puff + crumple(u, v, seed) * 0.33 * amp - fine * 0.03 * amp)
     return grid_mesh(name, P + hh[..., None] * nr, mat, parent)
 
 def gold_foil(name, color=(1.0, 0.6, 0.17), rough=(0.12, 0.34), seed=0.0):
@@ -75,21 +75,22 @@ def gold_foil(name, color=(1.0, 0.6, 0.17), rough=(0.12, 0.34), seed=0.0):
 
 def body_materials():
     H = mats.head_materials()
-    M = dict(golds=[gold_foil('gold%d' % i, c, r, i * 3.7) for i, (c, r) in enumerate((((1.0, 0.6, 0.17), (0.12, 0.34)), ((1.0, 0.55, 0.14), (0.16, 0.4)), ((1.0, 0.64, 0.2), (0.1, 0.3)), ((0.96, 0.52, 0.13), (0.18, 0.42))))],
+    M = dict(golds=[gold_foil('gold%d' % i, c, r, i * 3.7) for i, (c, r) in enumerate((((1.0, 0.5, 0.09), (0.07, 0.24)), ((1.0, 0.46, 0.075), (0.1, 0.28)), ((1.0, 0.54, 0.11), (0.06, 0.22)), ((0.96, 0.43, 0.07), (0.1, 0.3))))],
         metal=mats.metal('bmetal', (0.34, 0.342, 0.346), (0.3, 0.55), 0.8, 0.5, scan_scale=0.5, ao_dist=0.2), light=mats.metal('blight', (0.5, 0.505, 0.51), (0.34, 0.55), 0.6, 0.4, scan_scale=0.5, ao_dist=0.15),
         dark=mats.metal('bdark', (0.045, 0.047, 0.05), (0.35, 0.55), 0.5, 0.6, scan_scale=0.5, bump=0.2, ao_dist=0.2), black=pbr('bblack', (0.01, 0.01, 0.012), 0.3, 0.5),
         brass=mats.metal('brass', (0.62, 0.42, 0.14), (0.22, 0.45), 0.8, 0.5, scan_scale=0.5, ao_dist=0.12), cells=mats.cells('bcells'), bladegold=None, cable=pbr('bcable', (0.012, 0.012, 0.014), 0.0, 0.5), head=H)
     # 날개의 금빛 면: 고운 격자 줄이 있는 매끈한 판
     m, nt, b = new_mat('bladegold'); tc = N(nt, 'ShaderNodeTexCoord'); b.inputs['Metallic'].default_value = 1.0; b.inputs['Base Color'].default_value = (0.95, 0.62, 0.2, 1)
-    mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (10.0, 10.0, 10.0); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
-    br = N(nt, 'ShaderNodeTexBrick'); br.offset = 0.0; br.inputs['Scale'].default_value = 1.0; br.inputs['Mortar Size'].default_value = 0.012; br.inputs['Brick Width'].default_value = 1.0; br.inputs['Row Height'].default_value = 1.0; nt.links.new(mp.outputs['Vector'], br.inputs['Vector'])
+    mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (5.0, 5.0, 5.0); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    br = N(nt, 'ShaderNodeTexBrick'); br.offset = 0.0; br.inputs['Scale'].default_value = 1.0; br.inputs['Mortar Size'].default_value = 0.03; br.inputs['Brick Width'].default_value = 1.0; br.inputs['Row Height'].default_value = 1.0; nt.links.new(mp.outputs['Vector'], br.inputs['Vector'])
     ns = N(nt, 'ShaderNodeTexNoise'); ns.inputs['Scale'].default_value = 1.2; ns.inputs['Detail'].default_value = 6; nt.links.new(tc.outputs['Object'], ns.inputs['Vector'])
     rr = N(nt, 'ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.38; rr.inputs['From Max'].default_value = 0.64; rr.inputs['To Min'].default_value = 0.18; rr.inputs['To Max'].default_value = 0.42; nt.links.new(ns.outputs[0], rr.inputs['Value'])
     rm = N(nt, 'ShaderNodeMix'); nt.links.new(br.outputs['Fac'], rm.inputs['Factor']); nt.links.new(rr.outputs['Result'], rm.inputs['A']); rm.inputs['B'].default_value = 0.6; nt.links.new(rm.outputs['Result'], b.inputs['Roughness'])
-    cm = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(br.outputs['Fac'], cm.inputs['Factor']); cm.inputs['A'].default_value = (0.95, 0.62, 0.2, 1); cm.inputs['B'].default_value = (0.35, 0.2, 0.05, 1); nt.links.new(cm.outputs['Result'], b.inputs['Base Color'])
+    cm = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(br.outputs['Fac'], cm.inputs['Factor']); cm.inputs['A'].default_value = (0.9, 0.5, 0.1, 1); cm.inputs['B'].default_value = (0.2, 0.1, 0.02, 1); nt.links.new(cm.outputs['Result'], b.inputs['Base Color'])
     bp = N(nt, 'ShaderNodeBump'); bp.invert = True; bp.inputs['Strength'].default_value = 0.4; bp.inputs['Distance'].default_value = 0.004; nt.links.new(br.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     M['bladegold'] = m
-    g, nt, b = new_mat('winglass'); b.inputs['Transmission Weight'].default_value = 1.0; b.inputs['Roughness'].default_value = 0.0; b.inputs['IOR'].default_value = 1.45; M['winglass'] = g
+    cb = M['cells'].node_tree.nodes['Principled BSDF']; cb.inputs['Coat Weight'].default_value = 0.12; cb.inputs['Specular IOR Level'].default_value = 0.2
+    g, nt, b = new_mat('winglass'); b.inputs['Transmission Weight'].default_value = 1.0; b.inputs['Roughness'].default_value = 0.0; b.inputs['IOR'].default_value = 1.45; b.inputs['Thin Wall'].default_value = True; M['winglass'] = g
     M['room'] = pbr('roomwhite', (0.75, 0.74, 0.7), 0.0, 0.6); M['grass'] = pbr('grass', (0.08, 0.2, 0.04), 0.0, 0.8); M['trunk'] = pbr('trunk', (0.1, 0.055, 0.03), 0.0, 0.8); M['blossom'] = pbr('blossom', (0.85, 0.42, 0.5), 0.0, 0.6)
     return M
 
@@ -159,13 +160,22 @@ def build_sat3(stage=3, tree=True):
     cyl('roomshell', W - 0.02, W - 0.02, 2.2, M['room'], root, loc=(0, 0, zf + 1.2), seg=48, axis='Z', caps=False); cyl('roomback', W - 0.02, W - 0.02, 0.02, M['room'], root, loc=(0, 0, zf + 2.3), seg=48, axis='Z')
     box('roomfloor', (1.5, 0.05, 2.1), M['grass'], root, (0, -0.38, zf + 1.2))
     if tree:
-        rs = np.random.RandomState(4); tb = Vector((0.05, -0.36, zf + 0.5)); tube('trunk', tb, tb + Vector((0.03, 0.3, 0.0)), 0.035, M['trunk'], root)
-        tips = []
-        for i in range(7):
-            a = i * 0.9; e = tb + Vector((0.03 + math.cos(a) * 0.34, 0.45 + rs.uniform(0, 0.25), math.sin(a) * 0.22)); tube('branch', tb + Vector((0.03, 0.28, 0)), e, 0.014, M['trunk'], root); tips.append(e)
-        for e in tips:
-            for j in range(9): sphere('blossom', rs.uniform(0.05, 0.1), M['blossom'], root, e + Vector(rs.uniform(-0.13, 0.13, 3)), seg=10)
-    rl = bpy.data.lights.new('roomlight', 'POINT'); rl.energy = 420; rl.color = (1, 0.92, 0.78); rl.shadow_soft_size = 0.2; ro = link(bpy.data.objects.new('roomlight', rl), root); ro.location = (0, 0.5, zf + 0.55)
+        import os
+        gp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'tree_small_02', 'tree_small_02.gltf')
+        before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=gp); new = [o for o in bpy.data.objects if o not in before]; holder = empty('tree', root)
+        for o in new:
+            if o.parent is None: o.parent = holder
+        k = 0.2; holder.scale = (k, k, k); holder.rotation_euler = (-math.pi / 2, 2.2, 0); holder.location = (-0.05, -0.36, zf + 0.62)
+        done = set()
+        for o in new:
+            if o.type != 'MESH': continue
+            for mt in o.data.materials:
+                if mt is None or mt.name in done or not mt.use_nodes: continue
+                done.add(mt.name); pb = mt.node_tree.nodes.get('Principled BSDF')
+                if pb and pb.inputs['Alpha'].is_linked and pb.inputs['Base Color'].is_linked:
+                    src = pb.inputs['Base Color'].links[0].from_socket; mxp = mt.node_tree.nodes.new('ShaderNodeMix'); mxp.data_type = 'RGBA'; mxp.inputs['Factor'].default_value = 0.82
+                    mt.node_tree.links.new(src, mxp.inputs['A']); mxp.inputs['B'].default_value = (0.9, 0.42, 0.5, 1); mt.node_tree.links.new(mxp.outputs['Result'], pb.inputs['Base Color'])
+    rl = bpy.data.lights.new('roomlight', 'POINT'); rl.energy = 260; rl.color = (1, 0.92, 0.78); rl.shadow_soft_size = 0.2; ro = link(bpy.data.objects.new('roomlight', rl), root); ro.location = (0, 0.5, zf + 0.55)
     ro.visible_camera = False
     # ── 뒤: 회색 팔각 고리(덧판) + 검은 분사구
     zr = RINGS[3][0]; oct8 = lambda r: [(math.cos(math.pi / 8 + i * math.pi / 4) * r, math.sin(math.pi / 8 + i * math.pi / 4) * r) for i in range(8)]

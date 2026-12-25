@@ -132,7 +132,7 @@ def build_drone2(M, stage=3, arms='hover'):
         for i in range(12):
             a = i * math.pi / 6 + 0.26; p = Vector((math.cos(a) * 0.87, math.sin(a) * 0.87, -0.47)).normalized(); screw(d, met, blk, p * (R * 0.985 + 0.001), p, 0.012)
     # ── 팔 둘: 몸 아래 앞쪽의 우묵한 자리에서 나온다
-    poses = dict(hover=((0.15, 1.25, 0.25, 0.5), (0.3, 1.1, 0.4, -0.42)), rest=((1.5, -1.6, 1.4, 0.0), (1.5, -1.6, 1.4, 0.0)))[arms]
+    poses = dict(hover=((0.15, 1.25, 0.25, 0.5), (0.05, 1.0, 0.4, -0.75)), rest=((1.5, -1.6, 1.4, 0.0), (1.5, -1.6, 1.4, 0.0)))[arms]
     for sx, (a1, a2, a3, yaw) in zip((1, -1), poses):
         sd = Vector((sx * 0.42, -0.78, -0.3)).normalized(); sk = empty('arm_socket', d); on_sphere(sk, sd, R * 0.975, up=(0, 0, -1))
         if stage >= 2:

@@ -61,7 +61,7 @@ if mode != 'clay' and what == 'body':
     bpy.data.objects.remove(BACK, do_unlink=True); BACK = None
     nt = sc.world.node_tree; out = nt.nodes['World Output']; bg = nt.nodes['Background']
     env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = image(os.path.join(HERE, 'assets', 'brown_photostudio_02', 'brown_photostudio_02.hdr'), 'Linear Rec.709')
-    b2 = nt.nodes.new('ShaderNodeBackground'); b2.inputs['Strength'].default_value = 0.55; nt.links.new(env.outputs['Color'], b2.inputs['Color'])
+    b2 = nt.nodes.new('ShaderNodeBackground'); b2.inputs['Strength'].default_value = 0.32; nt.links.new(env.outputs['Color'], b2.inputs['Color'])
     bg.inputs['Color'].default_value = (0.006, 0.007, 0.012, 1); bg.inputs['Strength'].default_value = 1.0
     lp = nt.nodes.new('ShaderNodeLightPath'); mx_ = nt.nodes.new('ShaderNodeMixShader'); nt.links.new(lp.outputs['Is Camera Ray'], mx_.inputs['Fac']); nt.links.new(b2.outputs['Background'], mx_.inputs[1]); nt.links.new(bg.outputs['Background'], mx_.inputs[2]); nt.links.new(mx_.outputs['Shader'], out.inputs['Surface'])
 
@@ -170,7 +170,7 @@ else:
     # 원본과 같은 각도의 완성 화면
     e2 = el + dict(head=7, drone=3, body=0)[what]; d = (math.sin(math.radians(az)) * math.cos(math.radians(e2)), math.sin(math.radians(e2)), -math.cos(math.radians(az)) * math.cos(math.radians(e2)))
     BW, BH = (1500, 1186) if what == 'body' else (1100, 1340)
-    sc.render.resolution_x = BW; sc.render.resolution_y = BH; set_cam(d, dict(head=42.0, drone=55.0, body=50.0)[what], dict(head=1.14, drone=0.98, body=0.92)[what], look_at=ctr + Vector((0, -0.03, 0.0)))
+    sc.render.resolution_x = BW; sc.render.resolution_y = BH; set_cam(d, dict(head=42.0, drone=55.0, body=50.0)[what], dict(head=1.14, drone=0.7, body=0.86)[what], look_at=ctr + (Vector((0, -0.03, 0.0)) if what != 'drone' else Vector((0.06, 0.04, 0.0))))
     cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - (Vector((0.0, 0.0, -0.04)) if what == 'head' else Vector((0, 0, -0.45)))).length; cd.dof.aperture_fstop = 5.6
     if what == 'body': cd.dof.use_dof = False
     render(os.path.join(OUT, f'{what}_s{stage}_beauty.png'), BW, BH, int(os.environ.get('SPP', '96')))
