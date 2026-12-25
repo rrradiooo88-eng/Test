@@ -61,9 +61,9 @@ def gold_foil(name, color=(1.0, 0.6, 0.17), rough=(0.12, 0.34), seed=0.0):
     def rng(src, lo, hi, a=0.0, b_=1.0):
         r = N(nt, 'ShaderNodeMapRange'); r.inputs['From Min'].default_value = lo; r.inputs['From Max'].default_value = hi; r.inputs['To Min'].default_value = a; r.inputs['To Max'].default_value = b_; nt.links.new(src, r.inputs['Value']); return r
     broad = rng(noise(1.6, 6, 0.65).outputs[0], 0.4, 0.62); mid = rng(noise(7.0, 5).outputs[0], 0.42, 0.62)
-    cm = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(broad.outputs['Result'], cm.inputs['Factor']); cm.inputs['A'].default_value = (color[0] * 0.82, color[1] * 0.72, color[2] * 0.6, 1); cm.inputs['B'].default_value = (*color, 1)
+    cm = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(broad.outputs['Result'], cm.inputs['Factor']); cm.inputs['A'].default_value = (color[0] * 0.92, color[1] * 0.85, color[2] * 0.75, 1); cm.inputs['B'].default_value = (*color, 1)
     ao = N(nt, 'ShaderNodeAmbientOcclusion'); ao.samples = 6; ao.inputs['Distance'].default_value = 0.12; cav = rng(ao.outputs['AO'], 0.5, 0.95)
-    c2 = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(cav.outputs['Result'], c2.inputs['Factor']); c2.inputs['A'].default_value = (color[0] * 0.45, color[1] * 0.3, color[2] * 0.18, 1); nt.links.new(cm.outputs['Result'], c2.inputs['B']); nt.links.new(c2.outputs['Result'], b.inputs['Base Color'])
+    c2 = N(nt, 'ShaderNodeMix', data_type='RGBA'); nt.links.new(cav.outputs['Result'], c2.inputs['Factor']); c2.inputs['A'].default_value = (color[0] * 0.8, color[1] * 0.62, color[2] * 0.45, 1); nt.links.new(cm.outputs['Result'], c2.inputs['B']); nt.links.new(c2.outputs['Result'], b.inputs['Base Color'])
     rr = rng(mid.outputs['Result'], 0, 1, rough[0], rough[1]); nt.links.new(rr.outputs['Result'], b.inputs['Roughness'])
     # 잔주름: 한쪽으로 길게 늘인 잡음 + 고운 낟알
     mp2 = N(nt, 'ShaderNodeMapping'); mp2.inputs['Scale'].default_value = (1.0, 3.5, 1.0); mp2.inputs['Rotation'].default_value = (0.4, 0.7, 0.2); nt.links.new(mp.outputs['Vector'], mp2.inputs['Vector'])
@@ -91,7 +91,7 @@ def body_materials():
     M['bladegold'] = m
     cb = M['cells'].node_tree.nodes['Principled BSDF']; cb.inputs['Coat Weight'].default_value = 0.12; cb.inputs['Specular IOR Level'].default_value = 0.2
     g, nt, b = new_mat('winglass'); b.inputs['Transmission Weight'].default_value = 1.0; b.inputs['Roughness'].default_value = 0.0; b.inputs['IOR'].default_value = 1.45; b.inputs['Thin Wall'].default_value = True; M['winglass'] = g
-    M['room'] = pbr('roomwhite', (0.75, 0.74, 0.7), 0.0, 0.6); M['grass'] = pbr('grass', (0.08, 0.2, 0.04), 0.0, 0.8); M['trunk'] = pbr('trunk', (0.1, 0.055, 0.03), 0.0, 0.8); M['blossom'] = pbr('blossom', (0.85, 0.42, 0.5), 0.0, 0.6)
+    M['room'] = pbr('roomwhite', (0.75, 0.74, 0.7), 0.0, 0.6); M['grass'] = pbr('grass', (0.035, 0.09, 0.02), 0.0, 0.9); M['trunk'] = pbr('trunk', (0.1, 0.055, 0.03), 0.0, 0.8); M['blossom'] = pbr('blossom', (0.85, 0.42, 0.5), 0.0, 0.6)
     return M
 
 def thruster(M, parent, stage, scale=1.0):
@@ -158,14 +158,14 @@ def build_sat3(stage=3, tree=True):
     dome = sphere('dome', W - 0.1, M['winglass'], root, (0, 0, zf - 0.04), (1, 1, 0.34), 64)
     # 창 안의 방(자리 표시): 흰 벽, 풀 바닥, 꽃나무
     cyl('roomshell', W - 0.02, W - 0.02, 2.2, M['room'], root, loc=(0, 0, zf + 1.2), seg=48, axis='Z', caps=False); cyl('roomback', W - 0.02, W - 0.02, 0.02, M['room'], root, loc=(0, 0, zf + 2.3), seg=48, axis='Z')
-    box('roomfloor', (1.5, 0.05, 2.1), M['grass'], root, (0, -0.38, zf + 1.2))
+    box('roomfloor', (1.5, 0.05, 2.1), M['grass'], root, (0, -0.62, zf + 1.2))
     if tree:
         import os
         gp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'tree_small_02', 'tree_small_02.gltf')
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=gp); new = [o for o in bpy.data.objects if o not in before]; holder = empty('tree', root)
         for o in new:
             if o.parent is None: o.parent = holder
-        k = 0.2; holder.scale = (k, k, k); holder.rotation_euler = (-math.pi / 2, 2.2, 0); holder.location = (-0.05, -0.36, zf + 0.62)
+        k = 0.31; holder.scale = (k, k, k); holder.rotation_euler = (-math.pi / 2, 2.2, 0); holder.location = (-0.1, -0.7, zf + 0.85)
         done = set()
         for o in new:
             if o.type != 'MESH': continue
@@ -238,7 +238,7 @@ def set_blades(S, spin=0.0, feather=(0, 0, 0, 0)):
     S['hub'].rotation_euler = (0, 0, spin)
     for b, f in zip(S['blades'], feather): b.rotation_euler = (f, 0, 0)
 
-def set_head(S, pos, lookat, visor=0.0, pole=(0, 0.3, 1), head_scale=2.5):
+def set_head(S, pos, lookat, visor=0.0, pole=(0, 0.3, 1), head_scale=2.5, link_len=None):
     # 목: 두 마디. 마디마다 옆판 둘 + 그 사이의 완충 스프링. 끝에 머리 2판을 단다
     for o in S['parts']:
         try: bpy.data.objects.remove(o, do_unlink=True)
@@ -246,7 +246,7 @@ def set_head(S, pos, lookat, visor=0.0, pole=(0, 0.3, 1), head_scale=2.5):
     S['parts'] = []; P = S['parts']; M = S['M']; boom = S['boom']; stage = S['stage']; met, dark = M['metal'], M['dark']
     B = BOOM_BASE + Vector((0, 0.24, 0)); head_pos = Vector(pos); f = (Vector(lookat) - head_pos).normalized(); hq = aim_quat(f)
     W_ = head_pos + hq @ Vector((0, -0.564 * head_scale, 0.13 * head_scale))     # 짐벌 발 자리
-    d = W_ - B; L1 = L2 = max(1.0, d.length * 0.56); dl = min(d.length, L1 + L2 - 0.02); dn = d.normalized(); W2 = B + dn * dl
+    d = W_ - B; L1 = L2 = link_len or max(1.0, d.length * 0.56); dl = min(d.length, L1 + L2 - 0.02); dn = d.normalized(); W2 = B + dn * dl
     a = (L1 * L1 - L2 * L2 + dl * dl) / (2 * dl); hh = math.sqrt(max(L1 * L1 - a * a, 0)); pv = Vector(pole); pv = (pv - dn * pv.dot(dn)).normalized(); E = B + dn * a + pv * hh
     for (p, q) in ((B, E), (E, W2)):
         dd = (q - p).normalized(); side = dd.cross(pv).normalized()
